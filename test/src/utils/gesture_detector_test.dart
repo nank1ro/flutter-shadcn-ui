@@ -107,5 +107,30 @@ void main() {
         reason: 'not hovered after release',
       );
     });
+
+    testWidgets('a mouse press outside does not stop a touch from unhovering', (
+      tester,
+    ) async {
+      await pumpButton(tester);
+      final center = tester.getCenter(find.byType(ShadButton));
+
+      final touch = await tester.startGesture(center);
+      await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
+      expect(colors(tester), contains(hover), reason: 'hovered while pressed');
+
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      await mouse.down(const Offset(5, 5));
+      await mouse.up();
+
+      await touch.up();
+      await tester.pumpAndSettle();
+      expect(
+        colors(tester),
+        isNot(contains(hover)),
+        reason: 'not hovered after the touch release',
+      );
+    });
   });
 }

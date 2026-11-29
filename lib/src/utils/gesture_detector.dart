@@ -327,10 +327,10 @@ class _ShadGestureDetectorState extends State<ShadGestureDetector> {
     final gestures = <Type, GestureRecognizerFactory>{};
     final gestureSettings = MediaQuery.maybeGestureSettingsOf(context);
 
-    void setHover(ShadHoverStrategy strategy) {
+    void setHover(ShadHoverStrategy strategy, [PointerDeviceKind? kind]) {
       // A mouse has a hover of its own, owned by the [MouseRegion] below. The
       // strategies are meant for the devices without one.
-      if (_pointerKind == PointerDeviceKind.mouse) return;
+      if ((kind ?? _pointerKind) == PointerDeviceKind.mouse) return;
 
       final presentInHover = effectiveHoverStrategies.hover.contains(strategy);
       final presentInUnhover = effectiveHoverStrategies.unhover.contains(
@@ -375,8 +375,8 @@ class _ShadGestureDetectorState extends State<ShadGestureDetector> {
     }
 
     void effectiveOnTapOutside(PointerDownEvent event) {
-      _pointerKind = event.kind;
-      setHover(ShadHoverStrategy.onTapOutside);
+      // Not remembered, the gesture in progress on this widget keeps its kind.
+      setHover(ShadHoverStrategy.onTapOutside, event.kind);
       widget.onTapOutside?.call();
     }
 
