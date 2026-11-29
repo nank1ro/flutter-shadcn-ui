@@ -256,6 +256,10 @@ class ShadGestureDetector extends StatefulWidget {
 class _ShadGestureDetectorState extends State<ShadGestureDetector> {
   bool hovered = false;
 
+  /// The kind of the pointer of the gesture in progress, remembered from its
+  /// first event so that the callbacks that carry no details know it too.
+  PointerDeviceKind? _pointerKind;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -324,6 +328,10 @@ class _ShadGestureDetectorState extends State<ShadGestureDetector> {
     final gestureSettings = MediaQuery.maybeGestureSettingsOf(context);
 
     void setHover(ShadHoverStrategy strategy) {
+      // A mouse has a hover of its own, owned by the [MouseRegion] below. The
+      // strategies are meant for the devices without one.
+      if (_pointerKind == PointerDeviceKind.mouse) return;
+
       final presentInHover = effectiveHoverStrategies.hover.contains(strategy);
       final presentInUnhover = effectiveHoverStrategies.unhover.contains(
         strategy,
@@ -350,6 +358,7 @@ class _ShadGestureDetectorState extends State<ShadGestureDetector> {
     }
 
     void effectiveOnTapDown(TapDownDetails d) {
+      _pointerKind = d.kind;
       setHover(ShadHoverStrategy.onTapDown);
       final correctedGlobalPosition = correctGlobalPosition(
         context,
@@ -366,6 +375,7 @@ class _ShadGestureDetectorState extends State<ShadGestureDetector> {
     }
 
     void effectiveOnTapOutside(PointerDownEvent event) {
+      _pointerKind = event.kind;
       setHover(ShadHoverStrategy.onTapOutside);
       widget.onTapOutside?.call();
     }
@@ -399,6 +409,7 @@ class _ShadGestureDetectorState extends State<ShadGestureDetector> {
     }
 
     void effectiveOnTapUp(TapUpDetails d) {
+      _pointerKind = d.kind;
       setHover(ShadHoverStrategy.onTapUp);
       final correctedGlobalPosition = correctGlobalPosition(
         context,
@@ -413,6 +424,7 @@ class _ShadGestureDetectorState extends State<ShadGestureDetector> {
     }
 
     void effectiveOnDoubleTapDown(TapDownDetails d) {
+      _pointerKind = d.kind;
       setHover(ShadHoverStrategy.onDoubleTapDown);
       final correctedGlobalPosition = correctGlobalPosition(
         context,
@@ -450,6 +462,7 @@ class _ShadGestureDetectorState extends State<ShadGestureDetector> {
     }
 
     void effectiveOnLongPressDown(LongPressDownDetails d) {
+      _pointerKind = d.kind;
       setHover(ShadHoverStrategy.onLongPressDown);
       final correctedGlobalPosition = correctGlobalPosition(
         context,
