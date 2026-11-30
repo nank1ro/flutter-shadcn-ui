@@ -1,5 +1,5 @@
 import 'package:flutter/gestures.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shadcn_ui/shadcn_ui.dart';
 
@@ -130,6 +130,60 @@ void main() {
         colors(tester),
         isNot(contains(hover)),
         reason: 'not hovered after the touch release',
+      );
+    });
+
+    testWidgets('an outside mouse click closes a tooltip opened by touch', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        ShadApp(
+          home: Center(
+            child: ShadTooltip(
+              builder: (context) => const Text('Tooltip'),
+              child: ShadButton(
+                onPressed: () {},
+                child: const Text('trigger'),
+              ),
+            ),
+          ),
+        ),
+      );
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: const Offset(5, 5));
+      addTearDown(mouse.removePointer);
+
+      await tester.tap(find.text('trigger'));
+      await tester.pumpAndSettle();
+      expect(find.text('Tooltip'), findsOneWidget, reason: 'opened by touch');
+
+      await mouse.down(const Offset(5, 5));
+      await mouse.up();
+      await tester.pumpAndSettle();
+      expect(find.text('Tooltip'), findsNothing, reason: 'closed by the click');
+    });
+
+    testWidgets('a touch on a widget the mouse is over keeps its hover', (
+      tester,
+    ) async {
+      await pumpButton(tester);
+      final center = tester.getCenter(find.byType(ShadButton));
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+
+      await mouse.moveTo(center);
+      await tester.pumpAndSettle();
+      expect(colors(tester), contains(hover), reason: 'hovered by the mouse');
+
+      final touch = await tester.startGesture(center);
+      await tester.pump(kLongPressTimeout + const Duration(milliseconds: 50));
+      await touch.up();
+      await tester.pumpAndSettle();
+      expect(
+        colors(tester),
+        contains(hover),
+        reason: 'the mouse is still over the widget',
       );
     });
   });

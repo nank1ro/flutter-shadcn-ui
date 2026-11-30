@@ -256,9 +256,9 @@ class ShadGestureDetector extends StatefulWidget {
 class _ShadGestureDetectorState extends State<ShadGestureDetector> {
   bool hovered = false;
 
-  /// The kind of the pointer of the gesture in progress, remembered from its
-  /// first event so that the callbacks that carry no details know it too.
-  PointerDeviceKind? _pointerKind;
+  /// Whether a mouse cursor is over the widget. The hover is the mouse's as
+  /// long as it is, the hover strategies do not change it.
+  bool _mouseInside = false;
 
   @override
   void didChangeDependencies() {
@@ -327,10 +327,12 @@ class _ShadGestureDetectorState extends State<ShadGestureDetector> {
     final gestures = <Type, GestureRecognizerFactory>{};
     final gestureSettings = MediaQuery.maybeGestureSettingsOf(context);
 
-    void setHover(ShadHoverStrategy strategy, [PointerDeviceKind? kind]) {
-      // A mouse has a hover of its own, owned by the [MouseRegion] below. The
-      // strategies are meant for the devices without one.
-      if ((kind ?? _pointerKind) == PointerDeviceKind.mouse) return;
+    void setHover(ShadHoverStrategy strategy) {
+      // While a mouse cursor is over the widget, its hover belongs to the
+      // [MouseRegion] below, and the strategies, meant for the devices without
+      // a hover, must not change it. Once the cursor is away they apply to
+      // whatever pointer, eg a tap outside closes what a touch opened.
+      if (_mouseInside) return;
 
       final presentInHover = effectiveHoverStrategies.hover.contains(strategy);
       final presentInUnhover = effectiveHoverStrategies.unhover.contains(
@@ -358,7 +360,6 @@ class _ShadGestureDetectorState extends State<ShadGestureDetector> {
     }
 
     void effectiveOnTapDown(TapDownDetails d) {
-      _pointerKind = d.kind;
       setHover(ShadHoverStrategy.onTapDown);
       final correctedGlobalPosition = correctGlobalPosition(
         context,
@@ -375,8 +376,7 @@ class _ShadGestureDetectorState extends State<ShadGestureDetector> {
     }
 
     void effectiveOnTapOutside(PointerDownEvent event) {
-      // Not remembered, the gesture in progress on this widget keeps its kind.
-      setHover(ShadHoverStrategy.onTapOutside, event.kind);
+      setHover(ShadHoverStrategy.onTapOutside);
       widget.onTapOutside?.call();
     }
 
@@ -409,7 +409,6 @@ class _ShadGestureDetectorState extends State<ShadGestureDetector> {
     }
 
     void effectiveOnTapUp(TapUpDetails d) {
-      _pointerKind = d.kind;
       setHover(ShadHoverStrategy.onTapUp);
       final correctedGlobalPosition = correctGlobalPosition(
         context,
@@ -424,7 +423,6 @@ class _ShadGestureDetectorState extends State<ShadGestureDetector> {
     }
 
     void effectiveOnDoubleTapDown(TapDownDetails d) {
-      _pointerKind = d.kind;
       setHover(ShadHoverStrategy.onDoubleTapDown);
       final correctedGlobalPosition = correctGlobalPosition(
         context,
@@ -462,7 +460,6 @@ class _ShadGestureDetectorState extends State<ShadGestureDetector> {
     }
 
     void effectiveOnLongPressDown(LongPressDownDetails d) {
-      _pointerKind = d.kind;
       setHover(ShadHoverStrategy.onLongPressDown);
       final correctedGlobalPosition = correctGlobalPosition(
         context,
@@ -614,12 +611,14 @@ class _ShadGestureDetectorState extends State<ShadGestureDetector> {
       child: MouseRegion(
         cursor: widget.cursor,
         onEnter: (_) {
+          _mouseInside = true;
           if (hovered) return;
           hovered = true;
           widget.onHoverChange?.call(true);
           effectiveHoverStrategies.onHoverChange?.call(true);
         },
         onExit: (_) {
+          _mouseInside = false;
           if (!hovered) return;
           hovered = false;
           widget.onHoverChange?.call(false);
