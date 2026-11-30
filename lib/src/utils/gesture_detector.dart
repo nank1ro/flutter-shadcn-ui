@@ -286,6 +286,9 @@ class _ShadGestureDetectorState extends State<ShadGestureDetector> {
     // disagrees with what the listeners were told.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      // The mouse is forgotten too: a widget that stays under it gets no new
+      // enter event, and the strategies must be able to hover it again.
+      _mouseInside = false;
       hovered = false;
       widget.onHoverChange?.call(false);
       hoverStrategies.onHoverChange?.call(false);
@@ -610,15 +613,16 @@ class _ShadGestureDetectorState extends State<ShadGestureDetector> {
       groupId: widget.groupId,
       child: MouseRegion(
         cursor: widget.cursor,
-        onEnter: (_) {
-          _mouseInside = true;
+        onEnter: (event) {
+          // The region reports the hover of a stylus too, which is not a mouse.
+          if (event.kind == PointerDeviceKind.mouse) _mouseInside = true;
           if (hovered) return;
           hovered = true;
           widget.onHoverChange?.call(true);
           effectiveHoverStrategies.onHoverChange?.call(true);
         },
-        onExit: (_) {
-          _mouseInside = false;
+        onExit: (event) {
+          if (event.kind == PointerDeviceKind.mouse) _mouseInside = false;
           if (!hovered) return;
           hovered = false;
           widget.onHoverChange?.call(false);

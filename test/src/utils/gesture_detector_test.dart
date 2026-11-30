@@ -186,5 +186,73 @@ void main() {
         reason: 'the mouse is still over the widget',
       );
     });
+
+    testWidgets('a stylus hover leaves the hover to the strategies', (
+      tester,
+    ) async {
+      await pumpButton(tester);
+      final center = tester.getCenter(find.byType(ShadButton));
+      final stylus = await tester.createGesture(kind: PointerDeviceKind.stylus);
+      await stylus.addPointer(location: Offset.zero);
+      addTearDown(stylus.removePointer);
+
+      await stylus.moveTo(center);
+      await tester.pumpAndSettle();
+      expect(colors(tester), contains(hover), reason: 'hovered by the stylus');
+
+      await tester.tap(find.byType(ShadButton));
+      await tester.pumpAndSettle();
+      expect(
+        colors(tester),
+        isNot(contains(hover)),
+        reason: 'a touch release unhovers as it does without a stylus',
+      );
+    });
+
+    testWidgets('a tap restores the hover a ticker mode reset under a mouse', (
+      tester,
+    ) async {
+      final hovers = <bool>[];
+      Widget build({required bool tickers}) => ShadApp(
+        home: Center(
+          child: TickerMode(
+            enabled: tickers,
+            child: SizedBox(
+              width: 300,
+              height: 300,
+              child: ShadGestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onHoverChange: hovers.add,
+                hoverStrategies: const ShadHoverStrategies(
+                  hover: {ShadHoverStrategy.onTap},
+                  unhover: {ShadHoverStrategy.onTap},
+                ),
+                child: const SizedBox.expand(),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpWidget(build(tickers: true));
+      final center = tester.getCenter(find.byType(ShadGestureDetector));
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+
+      await mouse.moveTo(center);
+      await tester.pump();
+      expect(hovers, [true], reason: 'hovered by the mouse');
+
+      await tester.pumpWidget(build(tickers: false));
+      await tester.pump();
+      await tester.pumpWidget(build(tickers: true));
+      await tester.pump();
+      expect(hovers, [true, false], reason: 'reset by the ticker mode');
+
+      await mouse.down(center);
+      await mouse.up();
+      await tester.pumpAndSettle();
+      expect(hovers, [true, false, true], reason: 'the tap hovers again');
+    });
   });
 }
