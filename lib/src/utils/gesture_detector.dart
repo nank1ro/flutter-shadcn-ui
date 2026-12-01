@@ -623,7 +623,8 @@ class _ShadGestureDetectorState extends State<ShadGestureDetector> {
         },
         onExit: (event) {
           if (event.kind == PointerDeviceKind.mouse) _mouseInside = false;
-          if (!hovered) return;
+          // Another pointer leaving takes nothing from a mouse that stays.
+          if (_mouseInside || !hovered) return;
           hovered = false;
           widget.onHoverChange?.call(false);
           effectiveHoverStrategies.onHoverChange?.call(false);

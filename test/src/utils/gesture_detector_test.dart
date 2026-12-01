@@ -209,6 +209,32 @@ void main() {
       );
     });
 
+    testWidgets('a stylus leaving does not clear the hover of a mouse', (
+      tester,
+    ) async {
+      await pumpButton(tester);
+      final center = tester.getCenter(find.byType(ShadButton));
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await mouse.addPointer(location: Offset.zero);
+      addTearDown(mouse.removePointer);
+      final stylus = await tester.createGesture(kind: PointerDeviceKind.stylus);
+      await stylus.addPointer(location: Offset.zero);
+      addTearDown(stylus.removePointer);
+
+      await mouse.moveTo(center);
+      await stylus.moveTo(center);
+      await tester.pumpAndSettle();
+      expect(colors(tester), contains(hover), reason: 'hovered by both');
+
+      await stylus.moveTo(Offset.zero);
+      await tester.pumpAndSettle();
+      expect(
+        colors(tester),
+        contains(hover),
+        reason: 'the mouse is still over the widget',
+      );
+    });
+
     testWidgets('a tap restores the hover a ticker mode reset under a mouse', (
       tester,
     ) async {
