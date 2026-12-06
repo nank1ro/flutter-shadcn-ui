@@ -1,3 +1,7 @@
+## 0.61.3
+
+- **FIX**: `ShadSonner` no longer clips toasts whose title or description wraps onto several lines (#746).
+
 ## 0.61.2
 
 - **FIX**: The controller wins over `initialValue` on `ShadRadioGroup`, `ShadSelect`, and their form fields. Only an internal controller follows `initialValue` (#734, #739).

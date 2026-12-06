@@ -582,7 +582,11 @@ class SonnerBoxy extends BoxyDelegate {
     for (final child in children) {
       final width = child.render.getMaxIntrinsicWidth(double.infinity);
       widths.add(width);
-      final height = child.render.getMaxIntrinsicHeight(width);
+      // Measure the height at the width the toast is laid out with, so text
+      // that wraps onto several lines is not clipped.
+      final height = child.render.getMaxIntrinsicHeight(
+        math.min(width, constraints.maxWidth),
+      );
       heights.add(height);
     }
 
