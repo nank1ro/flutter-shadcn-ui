@@ -272,9 +272,10 @@ String _generateSkillMd(
   buffer.writeln();
   buffer.writeln('### Basic Setup');
   buffer.writeln(
-    'Here is a complete example of a Counter App using `shadcn_ui`, including light and dark theme support.',
+    'Here is a complete example of a Counter App using `shadcn_ui`, including light and dark theme support. The example also uses Material widgets, so first add `material_ui` with `flutter pub add material_ui`.',
   );
   buffer.writeln('```dart');
+  buffer.writeln("import 'package:material_ui/material_ui.dart';");
   buffer.writeln("import 'package:shadcn_ui/shadcn_ui.dart';");
   buffer.writeln();
   buffer.writeln('void main() {');
