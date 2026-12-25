@@ -1,6 +1,6 @@
 ## 0.61.3
 
-- **FIX**: `ShadButton` and `ShadItem` handle a `statesController` or `focusNode` that is added, replaced or removed on rebuild. Removing the `statesController` no longer throws, and the new one receives the current `disabled` and `focused` states. `ShadAccordionItem` also follows a replaced `focusNode` (#731).
+- **FIX**: `ShadButton` and `ShadItem` handle a `statesController` or `focusNode` that is added, replaced or removed on rebuild. Removing the `statesController` no longer throws, and the new one receives the current `disabled` and `focused` states. `ShadAccordionItem` also follows a replaced `focusNode`. `ShadFocusable` no longer throws when its `focusNode` is removed (#731).
 - **FIX**: Rebuilding a `ShadButton` or `ShadItem` with a different `enabled` no longer throws when a widget above it listens to its `statesController`. Listeners are now notified after the frame when a rebuild changes the states (#731).
 
 ## 0.61.2
