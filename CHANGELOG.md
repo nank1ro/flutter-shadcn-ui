@@ -1,3 +1,7 @@
+## 0.61.3
+
+- **FIX**: `ShadRadioGroup` no longer calls `onChanged` when its `initialValue` or `enabled` changes. The call ran during build, so a parent `setState` inside `onChanged` threw (#759).
+
 ## 0.61.2
 
 - **FIX**: The controller wins over `initialValue` on `ShadRadioGroup`, `ShadSelect`, and their form fields. Only an internal controller follows `initialValue` (#734, #739).
