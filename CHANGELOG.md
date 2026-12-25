@@ -1,3 +1,7 @@
+## 0.61.3
+
+- **FIX**: `ShadRadioGroupFormField` shows the form value for the new `id` when its `id` changes. An external controller keeps its selection, which is registered under the new `id` (#758).
+
 ## 0.61.2
 
 - **FIX**: The controller wins over `initialValue` on `ShadRadioGroup`, `ShadSelect`, and their form fields. Only an internal controller follows `initialValue` (#734, #739).
