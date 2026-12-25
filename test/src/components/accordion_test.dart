@@ -234,6 +234,59 @@ void main() {
       );
     });
 
+    // https://github.com/nank1ro/flutter-shadcn-ui/issues/731
+    testWidgets('the title underline follows a swapped focusNode', (
+      tester,
+    ) async {
+      final a = FocusNode();
+      final b = FocusNode();
+      addTearDown(a.dispose);
+      addTearDown(b.dispose);
+
+      Widget build(FocusNode focusNode) => createTestWidget(
+        ShadAccordion<String>(
+          children: [
+            ShadAccordionItem(
+              value: 'item1',
+              focusNode: focusNode,
+              title: const Text('Item 1'),
+              child: const Text('Content 1'),
+            ),
+          ],
+        ),
+      );
+
+      TextDecoration? titleDecoration() => DefaultTextStyle.of(
+        tester.element(find.text('Item 1')),
+      ).style.decoration;
+
+      await tester.pumpWidget(build(a));
+      await tester.pumpWidget(build(b));
+      // ignore: invalid_use_of_protected_member
+      expect(a.hasListeners, isFalse);
+
+      b.requestFocus();
+      await tester.pumpAndSettle();
+      expect(titleDecoration(), TextDecoration.underline);
+
+      // The focused node is replaced by one without focus.
+      await tester.pumpWidget(build(a));
+      await tester.pumpAndSettle();
+      expect(a.hasFocus, isFalse);
+      expect(titleDecoration(), TextDecoration.none);
+
+      // The focused node is disposed right before it is replaced.
+      final c = FocusNode();
+      await tester.pumpWidget(build(c));
+      c.requestFocus();
+      await tester.pumpAndSettle();
+      expect(titleDecoration(), TextDecoration.underline);
+      c.dispose();
+      await tester.pumpWidget(build(a));
+      await tester.pumpAndSettle();
+      expect(titleDecoration(), TextDecoration.none);
+    });
+
     testWidgets('ShadAccordion matches goldens', (tester) async {
       await tester.pumpWidget(
         createTestWidget(

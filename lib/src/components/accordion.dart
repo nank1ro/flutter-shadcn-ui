@@ -324,6 +324,9 @@ class _ShadAccordionItemState<T> extends State<ShadAccordionItem<T>>
   final hovered = ValueNotifier(false);
   FocusNode? _focusNode;
 
+  // Kept here because a disposed focusNode no longer reports its focus.
+  bool _hadFocus = false;
+
   FocusNode get focusNode => widget.focusNode ?? _focusNode!;
 
   @override
@@ -336,19 +339,13 @@ class _ShadAccordionItemState<T> extends State<ShadAccordionItem<T>>
   @override
   void didUpdateWidget(covariant ShadAccordionItem<T> oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // Internal -> external: detach from internal, attach to external.
-    if (oldWidget.focusNode == null && widget.focusNode != null) {
-      _focusNode?.removeListener(onFocusChange);
+    if (oldWidget.focusNode != widget.focusNode) {
+      (oldWidget.focusNode ?? _focusNode)?.removeListener(onFocusChange);
       _focusNode?.dispose();
-      _focusNode = null;
-      widget.focusNode!.addListener(onFocusChange);
-    }
-    // External -> internal: detach from external, create internal, attach.
-    if (oldWidget.focusNode != null && widget.focusNode == null) {
-      oldWidget.focusNode!.removeListener(onFocusChange);
-      _focusNode?.dispose();
-      _focusNode = FocusNode();
+      _focusNode = widget.focusNode == null ? FocusNode() : null;
       focusNode.addListener(onFocusChange);
+      // Without focus involved, hovered comes from the mouse: keep it.
+      if (_hadFocus || focusNode.hasFocus) onFocusChange();
     }
   }
 
@@ -361,7 +358,7 @@ class _ShadAccordionItemState<T> extends State<ShadAccordionItem<T>>
   }
 
   void onFocusChange() {
-    hovered.value = focusNode.hasFocus;
+    hovered.value = _hadFocus = focusNode.hasFocus;
   }
 
   @override

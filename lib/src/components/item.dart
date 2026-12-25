@@ -352,21 +352,41 @@ class _ShadItemState extends State<ShadItem> {
   @override
   void didUpdateWidget(covariant ShadItem oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.enabled != widget.enabled) {
-      statesController.update(ShadState.disabled, !widget.enabled);
+    final statesControllerChanged =
+        oldWidget.statesController != widget.statesController;
+    final focusNodeChanged = oldWidget.focusNode != widget.focusNode;
+
+    if (statesControllerChanged) {
+      // Only the internal controller is disposed, never an external one.
+      _statesController?.dispose();
+      _statesController = widget.statesController == null
+          ? ShadStatesController()
+          : null;
     }
-    if (oldWidget.focusNode != null && widget.focusNode == null) {
-      oldWidget.focusNode!.removeListener(onFocusChange);
+    if (focusNodeChanged) {
+      (oldWidget.focusNode ?? _focusNode)?.removeListener(onFocusChange);
       _focusNode?.dispose();
-      _focusNode = FocusNode();
+      _focusNode = widget.focusNode == null ? FocusNode() : null;
       focusNode.addListener(onFocusChange);
+    }
+
+    if (statesControllerChanged || oldWidget.enabled != widget.enabled) {
+      statesController.updateDuringBuild(ShadState.disabled, !widget.enabled);
+    }
+    // onFocusChange is not called here: a parent setState inside it would run
+    // during build.
+    if (statesControllerChanged || focusNodeChanged) {
+      statesController.updateDuringBuild(
+        ShadState.focused,
+        focusNode.hasPrimaryFocus,
+      );
     }
     // The gesture detector is removed when the item stops being
     // interactive, so it can't report the pointer leaving anymore.
     if (oldWidget.onPressed != null && widget.onPressed == null) {
       statesController
-        ..update(ShadState.hovered, false)
-        ..update(ShadState.pressed, false);
+        ..updateDuringBuild(ShadState.hovered, false)
+        ..updateDuringBuild(ShadState.pressed, false);
     }
   }
 
