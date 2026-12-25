@@ -349,6 +349,51 @@ void main() {
       expect(internalSelect(tester).value, {'c'});
     });
 
+    // https://github.com/nank1ro/flutter-shadcn-ui/issues/740
+    testWidgets('removing the external controller creates an internal one', (
+      tester,
+    ) async {
+      final external = ShadSelectController<String>(initialValue: {'b'});
+      addTearDown(external.dispose);
+
+      await tester.pumpWidget(
+        single(initialValue: 'a', controller: external),
+      );
+      expect(find.text('b'), findsOneWidget);
+
+      await tester.pumpWidget(single(initialValue: 'a'));
+      expect(tester.takeException(), isNull);
+      expect(internalSelect(tester), isNot(same(external)));
+      expect(internalSelect(tester).value, {'a'});
+      expect(find.text('a'), findsOneWidget);
+
+      // The removed controller no longer drives the select.
+      external.value = {'c'};
+      await tester.pump();
+      expect(find.text('a'), findsOneWidget);
+    });
+
+    testWidgets('adding an external controller replaces the internal one', (
+      tester,
+    ) async {
+      final external = ShadSelectController<String>(initialValue: {'b'});
+      addTearDown(external.dispose);
+
+      await tester.pumpWidget(single(initialValue: 'a'));
+      final internal = internalSelect(tester);
+
+      await tester.pumpWidget(
+        single(initialValue: 'a', controller: external),
+      );
+      expect(find.text('b'), findsOneWidget);
+      // A disposed ChangeNotifier throws when a listener is added.
+      expect(() => internal.addListener(() {}), throwsFlutterError);
+
+      await tester.pumpWidget(single(initialValue: 'c'));
+      expect(tester.takeException(), isNull);
+      expect(internalSelect(tester).value, {'c'});
+    });
+
     testWidgets(
       'form field external controller is not overwritten by initialValue',
       (tester) async {

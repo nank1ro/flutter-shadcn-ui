@@ -1,3 +1,8 @@
+## 0.61.3
+
+- **FIX**: `ShadRadioGroup` and its radios follow a `controller` that is replaced or removed, and `ShadSelect` no longer throws a null check error when its `controller` is removed (#740).
+- **FIX**: `ShadRadioGroup` with `enabled: false` is also disabled when a `controller` is given.
+
 ## 0.61.2
 
 - **FIX**: The controller wins over `initialValue` on `ShadRadioGroup`, `ShadSelect`, and their form fields. Only an internal controller follows `initialValue` (#734, #739).

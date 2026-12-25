@@ -714,10 +714,16 @@ class ShadSelectState<T> extends State<ShadSelect<T>> {
   FocusNode? internalFocusNode;
   FocusNode? _internalSearchFocusNode;
 
-  // ignore: use_late_for_private_fields_and_variables
   ShadSelectController<T>? _controller;
 
-  ShadSelectController<T> get controller => widget.controller ?? _controller!;
+  ShadSelectController<T> get controller =>
+      widget.controller ??
+      (_controller ??= ShadSelectController<T>(
+        initialValue: {
+          if (widget.initialValue is T) widget.initialValue as T,
+          ...widget.initialValues,
+        },
+      ));
 
   VoidCallback? _popoverControllerListener;
 
@@ -751,15 +757,6 @@ class ShadSelectState<T> extends State<ShadSelect<T>> {
   @override
   void initState() {
     super.initState();
-    if (widget.controller == null) {
-      _controller = ShadSelectController<T>(
-        initialValue: {
-          if (widget.initialValue is T) widget.initialValue as T,
-          ...widget.initialValues,
-        },
-      );
-    }
-
     if (widget.scrollController == null) {
       _scrollController = ScrollController();
     }
@@ -821,7 +818,16 @@ class ShadSelectState<T> extends State<ShadSelect<T>> {
     super.didUpdateWidget(oldWidget);
     // initialValue / initialValues only drive the controller this widget
     // created. An external controller wins when both are given.
-    if (widget.controller != null) return;
+    if (widget.controller != null) {
+      if (oldWidget.controller == null) {
+        _controller?.dispose();
+        _controller = null;
+      }
+      return;
+    }
+    // The controller getter creates the replacement for a removed external
+    // controller from the current initial values.
+    if (oldWidget.controller != null) return;
     if (widget.initialValue != oldWidget.initialValue) {
       if (widget.initialValue is T) {
         controller.value
@@ -850,6 +856,7 @@ class ShadSelectState<T> extends State<ShadSelect<T>> {
       _scrollControllerListener = null;
     }
 
+    _controller?.dispose();
     _internalSearchFocusNode?.dispose();
     _popoverController?.dispose();
     internalFocusNode?.dispose();
