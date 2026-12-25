@@ -894,5 +894,106 @@ void main() {
         expect(formKey.currentState!.value['r'], 'a');
       },
     );
+
+    // https://github.com/nank1ro/flutter-shadcn-ui/issues/758
+    group('id change', () {
+      late GlobalKey<ShadFormState> formKey;
+      late GlobalKey<ShadFormBuilderRadioGroupState<String>> fieldKey;
+      late List<String?> calls;
+
+      setUp(() {
+        formKey = GlobalKey();
+        fieldKey = GlobalKey();
+        calls = [];
+      });
+
+      Widget buildField(
+        String id, {
+        String? initialValue,
+        ShadRadioController<String>? controller,
+      }) {
+        return createTestWidget(
+          ShadForm(
+            key: formKey,
+            initialValue: const {'first': 'a', 'second': 'b'},
+            child: ShadRadioGroupFormField<String>(
+              key: fieldKey,
+              id: id,
+              initialValue: initialValue,
+              controller: controller,
+              onChanged: calls.add,
+              items: const [
+                ShadRadio(value: 'a', label: Text('A')),
+                ShadRadio(value: 'b', label: Text('B')),
+              ],
+            ),
+          ),
+        );
+      }
+
+      testWidgets('shows the form value for the new id', (tester) async {
+        await tester.pumpWidget(buildField('first'));
+        expect(fieldKey.currentState!.controller.value, 'a');
+
+        await tester.pumpWidget(buildField('second'));
+
+        expect(tester.takeException(), isNull);
+        expect(calls, isEmpty);
+        expect(fieldKey.currentState!.value, 'b');
+        expect(fieldKey.currentState!.controller.value, 'b');
+        expect(formKey.currentState!.value, {'first': 'a', 'second': 'b'});
+
+        // Later selections are stored under the new id.
+        await tester.tap(find.text('A'));
+        await tester.pump();
+        expect(calls, ['a']);
+        expect(formKey.currentState!.value['second'], 'a');
+      });
+
+      testWidgets('shows the form value when initialValue is also removed', (
+        tester,
+      ) async {
+        await tester.pumpWidget(buildField('first', initialValue: 'a'));
+        await tester.pumpWidget(buildField('second'));
+
+        expect(tester.takeException(), isNull);
+        expect(calls, isEmpty);
+        expect(fieldKey.currentState!.value, 'b');
+        expect(fieldKey.currentState!.controller.value, 'b');
+        expect(formKey.currentState!.value['second'], 'b');
+      });
+
+      testWidgets('keeps the selection of an external controller', (
+        tester,
+      ) async {
+        final controller = ShadRadioController<String>(value: 'a');
+        addTearDown(controller.dispose);
+
+        await tester.pumpWidget(buildField('first', controller: controller));
+        await tester.pumpWidget(buildField('second', controller: controller));
+
+        expect(tester.takeException(), isNull);
+        expect(calls, isEmpty);
+        expect(controller.value, 'a');
+        expect(fieldKey.currentState!.value, 'a');
+        expect(formKey.currentState!.value['second'], 'a');
+      });
+
+      testWidgets('keeps the empty selection of an external controller', (
+        tester,
+      ) async {
+        final controller = ShadRadioController<String>();
+        addTearDown(controller.dispose);
+
+        await tester.pumpWidget(buildField('first', controller: controller));
+        await tester.pumpWidget(buildField('second', controller: controller));
+
+        expect(tester.takeException(), isNull);
+        expect(calls, isEmpty);
+        expect(controller.value, isNull);
+        expect(fieldKey.currentState!.value, isNull);
+        expect(formKey.currentState!.value['second'], isNull);
+      });
+    });
   });
 }
