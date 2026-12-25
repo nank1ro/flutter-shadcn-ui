@@ -557,6 +557,7 @@ void main() {
       WidgetTester tester, {
       required ShadRadioController<String>? controller,
       required ValueChanged<String?> onChanged,
+      bool enabled = true,
     }) async {
       var current = controller;
       late StateSetter setGroupState;
@@ -568,6 +569,7 @@ void main() {
               return ShadRadioGroup<String>(
                 controller: current,
                 initialValue: 'a',
+                enabled: enabled,
                 onChanged: onChanged,
                 items: items,
               );
@@ -672,6 +674,40 @@ void main() {
       expect(calls, ['c']);
       expect(shownSelection(), ['c']);
       expect(external.value, 'c');
+    });
+
+    testWidgets('a disabled group is disabled with any controller', (
+      tester,
+    ) async {
+      final first = ShadRadioController<String>(value: 'b');
+      final second = ShadRadioController<String>(value: 'b');
+      addTearDown(first.dispose);
+      addTearDown(second.dispose);
+      final calls = <String?>[];
+      var notified = 0;
+      second.addListener(() => notified++);
+
+      Future<void> expectDisabled() async {
+        await tester.tap(find.text('C'), warnIfMissed: false);
+        await tester.pumpAndSettle();
+        expect(shownSelection(), ['b']);
+        expect(calls, isEmpty);
+      }
+
+      final swapTo = await pumpSwappableGroup(
+        tester,
+        controller: first,
+        enabled: false,
+        onChanged: calls.add,
+      );
+      await expectDisabled();
+
+      await swapTo(second);
+      await expectDisabled();
+
+      // The group must not change a controller that it does not own.
+      expect(second.enabled, isTrue);
+      expect(notified, 0);
     });
 
     testWidgets(

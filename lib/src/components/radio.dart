@@ -72,6 +72,8 @@ class ShadRadioGroup<T> extends StatefulWidget {
 
   /// {@template ShadRadioGroup.enabled}
   /// Whether the radio [items] are enabled, defaults to true.
+  ///
+  /// When false, the radios are disabled even if the [controller] is enabled.
   /// {@endtemplate}
   final bool enabled;
 
@@ -196,17 +198,38 @@ class ShadRadioGroupState<T> extends State<ShadRadioGroup<T>> {
     return ShadProvider(
       data: effectiveController as ShadRadioController<dynamic>,
       notifyUpdate: (oldWidget) => oldWidget.data != effectiveController,
-      child: Wrap(
-        direction: effectiveAxis,
-        spacing: effectiveSpacing,
-        runSpacing: effectiveRunSpacing,
-        alignment: effectiveAlignment,
-        runAlignment: effectiveRunAlignment,
-        crossAxisAlignment: effectiveWrapCrossAlignment,
-        children: widget.items.toList(),
+      child: _ShadRadioGroupScope(
+        enabled: widget.enabled,
+        child: Wrap(
+          direction: effectiveAxis,
+          spacing: effectiveSpacing,
+          runSpacing: effectiveRunSpacing,
+          alignment: effectiveAlignment,
+          runAlignment: effectiveRunAlignment,
+          crossAxisAlignment: effectiveWrapCrossAlignment,
+          children: widget.items.toList(),
+        ),
       ),
     );
   }
+}
+
+/// Tells the radios whether their group is enabled, so that a disabled group
+/// stays disabled with any controller.
+class _ShadRadioGroupScope extends InheritedWidget {
+  const _ShadRadioGroupScope({required this.enabled, required super.child});
+
+  final bool enabled;
+
+  static bool enabledOf(BuildContext context) =>
+      context
+          .dependOnInheritedWidgetOfExactType<_ShadRadioGroupScope>()
+          ?.enabled ??
+      true;
+
+  @override
+  bool updateShouldNotify(_ShadRadioGroupScope oldWidget) =>
+      oldWidget.enabled != enabled;
 }
 
 /// A customizable radio button widget that represents a single option in a
@@ -334,6 +357,7 @@ class _ShadRadioState<T> extends State<ShadRadio<T>> {
     final theme = ShadTheme.of(context);
     final inheritedController =
         context.watch<ShadRadioController<dynamic>>() as ShadRadioController<T>;
+    final groupEnabled = _ShadRadioGroupScope.enabledOf(context);
 
     void onTap() {
       inheritedController.value = widget.value;
@@ -373,7 +397,8 @@ class _ShadRadioState<T> extends State<ShadRadio<T>> {
       valueListenable: inheritedController,
       builder: (context, value, child) {
         final selected = value == widget.value;
-        final enabled = widget.enabled && inheritedController.enabled;
+        final enabled =
+            widget.enabled && groupEnabled && inheritedController.enabled;
 
         final radio = Semantics(
           checked: selected,
