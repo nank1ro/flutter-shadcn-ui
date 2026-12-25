@@ -1,3 +1,7 @@
+## 0.61.3
+
+- **FIX**: `ShadRadioGroup` stops listening to a `controller` that was replaced or removed, and `ShadSelect` no longer throws when its `controller` is removed (#740).
+
 ## 0.61.2
 
 - **FIX**: The controller wins over `initialValue` on `ShadRadioGroup`, `ShadSelect`, and their form fields. Only an internal controller follows `initialValue` (#734, #739).

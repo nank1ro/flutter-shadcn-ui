@@ -149,7 +149,9 @@ class ShadRadioGroupState<T> extends State<ShadRadioGroup<T>> {
     super.didUpdateWidget(oldWidget);
 
     if (oldWidget.controller != widget.controller) {
-      effectiveController.removeListener(onValueChanged);
+      // effectiveController already returns the new controller here.
+      final previousController = oldWidget.controller ?? _controller;
+      previousController?.removeListener(onValueChanged);
       if (oldWidget.controller == null && widget.controller != null) {
         _controller?.dispose();
         _controller = null;

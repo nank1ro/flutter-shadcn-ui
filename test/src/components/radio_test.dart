@@ -441,11 +441,13 @@ void main() {
     Widget buildGroup({
       required String? initialValue,
       ShadRadioController<String>? controller,
+      ValueChanged<String?>? onChanged,
     }) {
       return createTestWidget(
         ShadRadioGroup<String>(
           controller: controller,
           initialValue: initialValue,
+          onChanged: onChanged,
           items: items,
         ),
       );
@@ -486,6 +488,65 @@ void main() {
 
       await tester.pumpWidget(buildGroup(initialValue: 'c'));
       expect(internal().value, 'c');
+    });
+
+    // https://github.com/nank1ro/flutter-shadcn-ui/issues/740
+    testWidgets('swapping external controllers only listens to the new one', (
+      tester,
+    ) async {
+      final first = ShadRadioController<String>(value: 'a');
+      final second = ShadRadioController<String>(value: 'b');
+      addTearDown(first.dispose);
+      addTearDown(second.dispose);
+      final calls = <String?>[];
+
+      await tester.pumpWidget(
+        buildGroup(
+          initialValue: null,
+          controller: first,
+          onChanged: calls.add,
+        ),
+      );
+      await tester.pumpWidget(
+        buildGroup(
+          initialValue: null,
+          controller: second,
+          onChanged: calls.add,
+        ),
+      );
+
+      first.value = 'c';
+      expect(calls, isEmpty);
+
+      second.value = 'a';
+      expect(calls, ['a']);
+    });
+
+    testWidgets('removing the external controller stops listening to it', (
+      tester,
+    ) async {
+      final external = ShadRadioController<String>(value: 'b');
+      addTearDown(external.dispose);
+      final calls = <String?>[];
+
+      await tester.pumpWidget(
+        buildGroup(
+          initialValue: 'a',
+          controller: external,
+          onChanged: calls.add,
+        ),
+      );
+      await tester.pumpWidget(
+        buildGroup(initialValue: 'a', onChanged: calls.add),
+      );
+
+      external.value = 'c';
+      expect(calls, isEmpty);
+
+      await tester.tap(find.text('B'));
+      await tester.pump();
+      expect(calls, ['b']);
+      expect(external.value, 'c');
     });
 
     testWidgets(
