@@ -549,6 +549,131 @@ void main() {
       expect(external.value, 'c');
     });
 
+    // Pumps the group once and returns a function that swaps its controller
+    // with a setState below ShadApp. Pumping the whole app again would rebuild
+    // the const radios through the theme and hide a missing notification.
+    Future<Future<void> Function(ShadRadioController<String>?)>
+    pumpSwappableGroup(
+      WidgetTester tester, {
+      required ShadRadioController<String>? controller,
+      required ValueChanged<String?> onChanged,
+    }) async {
+      var current = controller;
+      late StateSetter setGroupState;
+      await tester.pumpWidget(
+        createTestWidget(
+          StatefulBuilder(
+            builder: (context, setState) {
+              setGroupState = setState;
+              return ShadRadioGroup<String>(
+                controller: current,
+                initialValue: 'a',
+                onChanged: onChanged,
+                items: items,
+              );
+            },
+          ),
+        ),
+      );
+      return (ShadRadioController<String>? next) async {
+        setGroupState(() => current = next);
+        await tester.pumpAndSettle();
+      };
+    }
+
+    // The values of the radios that show a filled circle.
+    List<String> shownSelection() {
+      return [
+        for (final item in items.cast<ShadRadio<String>>())
+          if (find
+              .descendant(
+                of: find.descendant(
+                  of: find.byWidget(item),
+                  matching: find.byType(AnimatedSwitcher),
+                ),
+                matching: find.byType(DecoratedBox),
+              )
+              .evaluate()
+              .isNotEmpty)
+            item.value,
+      ];
+    }
+
+    testWidgets('const radios follow a swap between external controllers', (
+      tester,
+    ) async {
+      final first = ShadRadioController<String>(value: 'a');
+      final second = ShadRadioController<String>(value: 'b');
+      addTearDown(first.dispose);
+      addTearDown(second.dispose);
+      final calls = <String?>[];
+
+      final swapTo = await pumpSwappableGroup(
+        tester,
+        controller: first,
+        onChanged: calls.add,
+      );
+      expect(shownSelection(), ['a']);
+
+      await swapTo(second);
+      expect(shownSelection(), ['b']);
+
+      await tester.tap(find.text('C'));
+      await tester.pumpAndSettle();
+      expect(calls, ['c']);
+      expect(shownSelection(), ['c']);
+      expect(second.value, 'c');
+      expect(first.value, 'a');
+    });
+
+    testWidgets('const radios follow a swap from external to internal', (
+      tester,
+    ) async {
+      final external = ShadRadioController<String>(value: 'b');
+      addTearDown(external.dispose);
+      final calls = <String?>[];
+
+      final swapTo = await pumpSwappableGroup(
+        tester,
+        controller: external,
+        onChanged: calls.add,
+      );
+      expect(shownSelection(), ['b']);
+
+      await swapTo(null);
+      expect(shownSelection(), ['a']);
+
+      await tester.tap(find.text('C'));
+      await tester.pumpAndSettle();
+      expect(calls, ['c']);
+      expect(shownSelection(), ['c']);
+      expect(external.value, 'b');
+    });
+
+    testWidgets('const radios follow a swap from internal to external', (
+      tester,
+    ) async {
+      final external = ShadRadioController<String>(value: 'b');
+      addTearDown(external.dispose);
+      final calls = <String?>[];
+
+      final swapTo = await pumpSwappableGroup(
+        tester,
+        controller: null,
+        onChanged: calls.add,
+      );
+      expect(shownSelection(), ['a']);
+
+      await swapTo(external);
+      expect(shownSelection(), ['b']);
+
+      await tester.tap(find.text('C'));
+      await tester.pumpAndSettle();
+      expect(calls, ['c']);
+      expect(shownSelection(), ['c']);
+      expect(external.value, 'c');
+    });
+
     testWidgets(
       'form field external controller is not overwritten by initialValue',
       (tester) async {

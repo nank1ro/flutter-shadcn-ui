@@ -195,6 +195,7 @@ class ShadRadioGroupState<T> extends State<ShadRadioGroup<T>> {
 
     return ShadProvider(
       data: effectiveController as ShadRadioController<dynamic>,
+      notifyUpdate: (oldWidget) => oldWidget.data != effectiveController,
       child: Wrap(
         direction: effectiveAxis,
         spacing: effectiveSpacing,
