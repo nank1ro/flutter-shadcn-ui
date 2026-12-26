@@ -197,5 +197,13 @@
       "target": "_blank",
       "rel": "noopener noreferrer"
     }
+  },
+  {
+    "label": "SVOI",
+    "link": "https://svoi.space/en/",
+    "attrs": {
+      "target": "_blank",
+      "rel": "noopener noreferrer"
+    }
   }
 ]
