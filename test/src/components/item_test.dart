@@ -702,6 +702,190 @@ void main() {
       expect(itemDecorator(tester).focused, isTrue);
     });
 
+    // https://github.com/nank1ro/flutter-shadcn-ui/issues/731
+    testWidgets('removing the external statesController does not throw', (
+      tester,
+    ) async {
+      final controller = ShadStatesController();
+      addTearDown(controller.dispose);
+
+      Widget build(ShadStatesController? statesController) => createTestWidget(
+        ShadItem(
+          statesController: statesController,
+          onPressed: () {},
+          title: const Text('Title'),
+        ),
+      );
+
+      await tester.pumpWidget(build(controller));
+      await tester.pumpWidget(build(null));
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('a new statesController receives the current states', (
+      tester,
+    ) async {
+      final a = ShadStatesController();
+      final b = ShadStatesController({ShadState.disabled});
+      final focusNode = FocusNode();
+      addTearDown(a.dispose);
+      addTearDown(b.dispose);
+      addTearDown(focusNode.dispose);
+
+      Widget build(
+        ShadStatesController? statesController, {
+        bool enabled = true,
+      }) => createTestWidget(
+        ShadItem(
+          statesController: statesController,
+          focusNode: focusNode,
+          enabled: enabled,
+          onPressed: () {},
+          title: const Text('Title'),
+        ),
+      );
+
+      await tester.pumpWidget(build(null));
+      focusNode.requestFocus();
+      await tester.pump();
+
+      await tester.pumpWidget(build(a));
+      expect(a.value, {ShadState.focused});
+
+      await tester.pumpWidget(build(b));
+      expect(b.value, {ShadState.focused});
+      expect(itemDecorator(tester).focused, isTrue);
+
+      await tester.pumpWidget(build(a, enabled: false));
+      expect(a.value, contains(ShadState.disabled));
+    });
+
+    testWidgets('the focused state follows a swapped focusNode', (
+      tester,
+    ) async {
+      final focusChanges = <bool>[];
+      final a = FocusNode();
+      final b = FocusNode();
+      addTearDown(a.dispose);
+      addTearDown(b.dispose);
+
+      Widget build(FocusNode? focusNode) => createTestWidget(
+        ShadItem(
+          focusNode: focusNode,
+          onFocusChange: focusChanges.add,
+          onPressed: () {},
+          title: const Text('Title'),
+        ),
+      );
+
+      // Internal to external.
+      await tester.pumpWidget(build(null));
+      await tester.pumpWidget(build(a));
+      a.requestFocus();
+      await tester.pump();
+      expect(itemDecorator(tester).focused, isTrue);
+      expect(focusChanges, [true]);
+
+      // External to another external: the new node is not focused.
+      await tester.pumpWidget(build(b));
+      await tester.pump();
+      expect(b.hasFocus, isFalse);
+      expect(itemDecorator(tester).focused, isFalse);
+      // ignore: invalid_use_of_protected_member
+      expect(a.hasListeners, isFalse);
+
+      b.requestFocus();
+      await tester.pump();
+      expect(itemDecorator(tester).focused, isTrue);
+
+      // External to internal.
+      await tester.pumpWidget(build(null));
+      await tester.pump();
+      expect(itemDecorator(tester).focused, isFalse);
+      // ignore: invalid_use_of_protected_member
+      expect(b.hasListeners, isFalse);
+    });
+
+    testWidgets('does not notify a listener above the item during build', (
+      tester,
+    ) async {
+      final states = ShadStatesController();
+      final a = FocusNode();
+      final b = FocusNode();
+      addTearDown(states.dispose);
+      addTearDown(a.dispose);
+      addTearDown(b.dispose);
+
+      ShadStatesController? statesController;
+      var focusNode = a;
+      var enabled = false;
+      VoidCallback? onPressed = () {};
+      late StateSetter rebuildItem;
+
+      await tester.pumpWidget(
+        createTestWidget(
+          ValueListenableBuilder(
+            valueListenable: states,
+            builder: (context, value, child) => Column(
+              children: [
+                Text(value.map((state) => state.name).join(',')),
+                child!,
+              ],
+            ),
+            child: StatefulBuilder(
+              builder: (context, setState) {
+                rebuildItem = setState;
+                return ShadItem(
+                  statesController: statesController,
+                  focusNode: focusNode,
+                  enabled: enabled,
+                  onPressed: onPressed,
+                  title: const Text('Title'),
+                );
+              },
+            ),
+          ),
+        ),
+      );
+
+      // Swapped statesController.
+      rebuildItem(() => statesController = states);
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(states.value, {ShadState.disabled});
+      await tester.pump();
+      expect(find.text('disabled'), findsOneWidget);
+
+      // Toggled enabled.
+      rebuildItem(() => enabled = true);
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      await tester.pump();
+      expect(find.text('disabled'), findsNothing);
+
+      // Swapped focusNode.
+      a.requestFocus();
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('focused'), findsOneWidget);
+      rebuildItem(() => focusNode = b);
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(itemDecorator(tester).focused, isFalse);
+      await tester.pump();
+      expect(find.text('focused'), findsNothing);
+
+      // Removed onPressed.
+      states.update(ShadState.hovered, true);
+      await tester.pump();
+      expect(find.text('hovered'), findsOneWidget);
+      rebuildItem(() => onPressed = null);
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      await tester.pump();
+      expect(find.text('hovered'), findsNothing);
+    });
+
     testWidgets('places actions without media and content at the start', (
       tester,
     ) async {
