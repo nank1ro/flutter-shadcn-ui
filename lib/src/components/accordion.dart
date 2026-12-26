@@ -324,41 +324,28 @@ class _ShadAccordionItemState<T> extends State<ShadAccordionItem<T>>
   final hovered = ValueNotifier(false);
   FocusNode? _focusNode;
 
-  // Kept here because a disposed focusNode no longer reports its focus.
-  bool _hadFocus = false;
-
   FocusNode get focusNode => widget.focusNode ?? _focusNode!;
 
   @override
   void initState() {
     super.initState();
     if (widget.focusNode == null) _focusNode = FocusNode();
-    focusNode.addListener(onFocusChange);
   }
 
   @override
   void didUpdateWidget(covariant ShadAccordionItem<T> oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.focusNode != widget.focusNode) {
-      (oldWidget.focusNode ?? _focusNode)?.removeListener(onFocusChange);
       _focusNode?.dispose();
       _focusNode = widget.focusNode == null ? FocusNode() : null;
-      focusNode.addListener(onFocusChange);
-      // Without focus involved, hovered comes from the mouse: keep it.
-      if (_hadFocus || focusNode.hasFocus) onFocusChange();
     }
   }
 
   @override
   void dispose() {
-    focusNode.removeListener(onFocusChange);
     _focusNode?.dispose();
     hovered.dispose();
     super.dispose();
-  }
-
-  void onFocusChange() {
-    hovered.value = _hadFocus = focusNode.hasFocus;
   }
 
   @override
@@ -501,7 +488,7 @@ class _ShadAccordionItemState<T> extends State<ShadAccordionItem<T>>
                                     return DefaultTextStyle(
                                       style: effectiveTitleStyle.copyWith(
                                         decoration:
-                                            hovered &&
+                                            (hovered || focused) &&
                                                 effectiveUnderlineTitleOnHover
                                             ? TextDecoration.underline
                                             : null,
