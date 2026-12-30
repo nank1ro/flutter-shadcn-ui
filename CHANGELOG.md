@@ -1,3 +1,11 @@
+## 0.62.0
+
+- **FEAT**: Add `ShadCalendarController` for programmatic selection and month navigation in `ShadCalendar`, `ShadDatePicker`, and `ShadDatePickerFormField` (#382). Assigning `visibleMonth` moves the displayed months even when that month is already shown, and a `visibleMonth` outside `fromMonth` and `toMonth` shows the nearest allowed month. A `visibleMonth` on the controller takes precedence over `initialMonth`. Changing the controller selection does not call `onChanged` or `onRangeChanged` on `ShadCalendar` or `ShadDatePicker`. `ShadDatePickerFormField` listens to the controller directly, so a controller selection change updates the field and calls its `onChanged`.
+- **CHANGE**: An uncontrolled `ShadCalendar` or `ShadDatePicker` that has a `selected` date and no `initialMonth` now opens at the month of the selected date instead of the current month.
+- **CHANGE**: An uncontrolled `ShadDatePicker` now remembers the last displayed month when it is closed and reopened, so `initialMonth` only applies the first time it opens.
+- **CHANGE**: An uncontrolled `ShadCalendar` keeps the user selection when rebuilt with an unchanged `selected`, `multipleSelected`, or `selectedRange` property.
+- **FIX**: Changing an uncontrolled calendar selection property to `null` clears the selection.
+
 ## 0.61.2
 
 - **FIX**: The controller wins over `initialValue` on `ShadRadioGroup`, `ShadSelect`, and their form fields. Only an internal controller follows `initialValue` (#734, #739).

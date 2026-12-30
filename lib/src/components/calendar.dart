@@ -5,6 +5,7 @@ import 'package:flutter/widgets.dart';
 import 'package:intl/intl.dart' hide TextDirection;
 import 'package:lucide_icons_flutter/lucide_icons.dart';
 import 'package:shadcn_ui/src/components/button.dart';
+import 'package:shadcn_ui/src/components/calendar_sync.dart';
 import 'package:shadcn_ui/src/components/icon_button.dart';
 import 'package:shadcn_ui/src/components/select.dart';
 import 'package:shadcn_ui/src/theme/components/decorator.dart';
@@ -90,6 +91,105 @@ class ShadCalendarModel {
   }
 }
 
+/// {@template ShadCalendarController}
+/// A controller for [ShadCalendar] to manage selected dates and the
+/// visible month.
+///
+/// Extends [ChangeNotifier] to provide reactive updates when the selection
+/// or visible month changes.
+/// {@endtemplate}
+class ShadCalendarController extends ChangeNotifier {
+  /// Creates a [ShadCalendarController].
+  ShadCalendarController({
+    DateTime? selected,
+    DateTime? visibleMonth,
+  }) : _variant = ShadCalendarVariant.single,
+       _selected = selected,
+       _multipleSelected = const <DateTime>[],
+       _selectedRange = null,
+       _visibleMonth = visibleMonth?.startOfMonth;
+
+  /// Creates a [ShadCalendarController] for multiple date selection.
+  ShadCalendarController.multiple({
+    List<DateTime>? selected,
+    DateTime? visibleMonth,
+  }) : _variant = ShadCalendarVariant.multiple,
+       _selected = null,
+       _multipleSelected = List<DateTime>.from(selected ?? const []),
+       _selectedRange = null,
+       _visibleMonth = visibleMonth?.startOfMonth;
+
+  /// Creates a [ShadCalendarController] for date range selection.
+  ShadCalendarController.range({
+    ShadDateTimeRange? selected,
+    DateTime? visibleMonth,
+  }) : _variant = ShadCalendarVariant.range,
+       _selected = null,
+       _multipleSelected = const <DateTime>[],
+       _selectedRange = selected,
+       _visibleMonth = visibleMonth?.startOfMonth;
+
+  final ShadCalendarVariant _variant;
+  DateTime? _selected;
+  List<DateTime> _multipleSelected;
+  ShadDateTimeRange? _selectedRange;
+  DateTime? _visibleMonth;
+
+  /// The selection mode managed by this controller.
+  ShadCalendarVariant get variant => _variant;
+
+  /// {@template ShadCalendarController.selected}
+  /// The selected date for single selection.
+  /// {@endtemplate}
+  DateTime? get selected => _selected;
+  set selected(DateTime? value) {
+    assert(_variant == ShadCalendarVariant.single);
+    if (_selected == value) return;
+    _selected = value;
+    notifyListeners();
+  }
+
+  /// {@template ShadCalendarController.multipleSelected}
+  /// The selected dates for multiple selection.
+  /// {@endtemplate}
+  List<DateTime> get multipleSelected => List<DateTime>.unmodifiable(
+    _multipleSelected,
+  );
+  set multipleSelected(List<DateTime> value) {
+    assert(_variant == ShadCalendarVariant.multiple);
+    if (listEquals(_multipleSelected, value)) return;
+    _multipleSelected = List<DateTime>.from(value);
+    notifyListeners();
+  }
+
+  /// {@template ShadCalendarController.selectedRange}
+  /// The selected date range.
+  /// {@endtemplate}
+  ShadDateTimeRange? get selectedRange => _selectedRange;
+  set selectedRange(ShadDateTimeRange? value) {
+    assert(_variant == ShadCalendarVariant.range);
+    if (_selectedRange == value) return;
+    _selectedRange = value;
+    notifyListeners();
+  }
+
+  /// {@template ShadCalendarController.visibleMonth}
+  /// The month currently visible in the calendar, independent of selection.
+  ///
+  /// Assigning it moves the displayed months. A month outside `fromMonth` and
+  /// `toMonth` shows the nearest allowed month, and the controller keeps the
+  /// assigned value. The value is always the first day of a month. A calendar
+  /// that is mounted without one sets it to the month it shows.
+  /// {@endtemplate}
+  DateTime? get visibleMonth => _visibleMonth;
+  set visibleMonth(DateTime? value) {
+    final month = value?.startOfMonth;
+    if (_visibleMonth == month) return;
+    _visibleMonth = month;
+    notifyListeners();
+  }
+}
+
 /// Variants available for the [ShadCalendar] widget.
 enum ShadCalendarVariant { single, multiple, range }
 
@@ -120,6 +220,7 @@ class ShadCalendar extends StatefulWidget {
   /// Creates a single-date selection calendar widget.
   const ShadCalendar({
     super.key,
+    this.controller,
     this.selected,
     this.onChanged,
     this.showOutsideDays,
@@ -196,6 +297,7 @@ class ShadCalendar extends StatefulWidget {
   /// Creates a multiple-date selection calendar widget.
   const ShadCalendar.multiple({
     super.key,
+    this.controller,
     List<DateTime>? selected,
     ValueChanged<List<DateTime>>? onChanged,
     this.showOutsideDays,
@@ -274,6 +376,7 @@ class ShadCalendar extends StatefulWidget {
   /// Creates a date range selection calendar widget.
   const ShadCalendar.range({
     super.key,
+    this.controller,
     ShadDateTimeRange? selected,
     ValueChanged<ShadDateTimeRange?>? onChanged,
     this.showOutsideDays,
@@ -354,6 +457,7 @@ class ShadCalendar extends StatefulWidget {
   const ShadCalendar.raw({
     super.key,
     required this.variant,
+    this.controller,
     this.selected,
     this.multipleSelected,
     this.onChanged,
@@ -427,6 +531,11 @@ class ShadCalendar extends StatefulWidget {
     this.dropdownFormatYear,
   });
 
+  /// {@template ShadCalendar.controller}
+  /// The controller of the calendar, defaults to `null`.
+  /// {@endtemplate}
+  final ShadCalendarController? controller;
+
   /// {@template ShadCalendar.variant}
   /// The variant of the calendar to use.
   /// {@endtemplate}
@@ -444,6 +553,7 @@ class ShadCalendar extends StatefulWidget {
 
   /// {@template ShadCalendar.onChanged}
   /// Called when the user selects a date.
+  /// Programmatic controller changes do not call this callback.
   /// {@endtemplate}
   final ValueChanged<DateTime?>? onChanged;
 
@@ -568,6 +678,7 @@ class ShadCalendar extends StatefulWidget {
 
   /// {@template ShadCalendar.onRangeChanged}
   /// Called when the user selects a range of dates.
+  /// Programmatic controller changes do not call this callback.
   /// {@endtemplate}
   final ValueChanged<ShadDateTimeRange?>? onRangeChanged;
 
@@ -876,13 +987,97 @@ class _ShadCalendarState extends State<ShadCalendar> {
   late DateTime firstDateShown;
   bool isPreviousMonthButtonDisabled = false;
   bool isNextMonthButtonDisabled = false;
-  late final selectedDays = <DateTime>{
-    if (widget.selected != null) widget.selected!.startOfDay,
-    if (widget.multipleSelected != null)
-      for (final date in widget.multipleSelected!) date.startOfDay,
+  final selectedDays = <DateTime>{};
+  DateTime? startRange;
+  DateTime? endRange;
+
+  ShadCalendarController? _controller;
+  ShadCalendarController get controller => widget.controller ?? _controller!;
+
+  ShadCalendarController _createController({
+    DateTime? selected,
+    List<DateTime>? multipleSelected,
+    ShadDateTimeRange? selectedRange,
+    DateTime? visibleMonth,
+  }) => switch (widget.variant) {
+    ShadCalendarVariant.single => ShadCalendarController(
+      selected: selected,
+      visibleMonth: visibleMonth,
+    ),
+    ShadCalendarVariant.multiple => ShadCalendarController.multiple(
+      selected: multipleSelected,
+      visibleMonth: visibleMonth,
+    ),
+    ShadCalendarVariant.range => ShadCalendarController.range(
+      selected: selectedRange,
+      visibleMonth: visibleMonth,
+    ),
   };
-  late DateTime? startRange = widget.selectedRange?.start;
-  late DateTime? endRange = widget.selectedRange?.end;
+
+  DateTime? get _selectionAnchor => switch (widget.variant) {
+    ShadCalendarVariant.single => controller.selected,
+    ShadCalendarVariant.multiple => controller.multipleSelected.firstOrNull,
+    ShadCalendarVariant.range => controller.selectedRange?.start,
+  };
+
+  // A copy of the last `multipleSelected` the parent passed, because the
+  // parent may change the same list in place.
+  List<DateTime> _lastMultipleSelected = const [];
+
+  // The `controller.visibleMonth` this state has already acted on. A different
+  // value means someone assigned it, as opposed to a selection change.
+  DateTime? _seenVisibleMonth;
+
+  DateTime _clampMonth(DateTime month) {
+    var result = month.startOfMonth;
+    final from = widget.fromMonth?.startOfMonth;
+    final toMonth = widget.toMonth?.startOfMonth;
+    if (toMonth != null) {
+      // The last of the shown months must not pass `toMonth`.
+      final to = DateTime(
+        toMonth.year,
+        toMonth.month - (widget.numberOfMonths - 1),
+      );
+      if (result.isAfter(to)) result = to;
+    }
+    if (from != null && result.isBefore(from)) result = from;
+    return result;
+  }
+
+  /// Writes [currentMonth] to the controller. During build the write is
+  /// deferred, and skipped when the month was assigned in the meantime.
+  void _publishMonth() {
+    _seenVisibleMonth = currentMonth;
+    final source = controller;
+    final before = source.visibleMonth;
+    if (before == currentMonth) return;
+    runAfterBuild(() {
+      if (!mounted || !identical(source, controller)) return;
+      if (source.visibleMonth != before) return;
+      _seenVisibleMonth = currentMonth;
+      source.visibleMonth = currentMonth;
+    });
+  }
+
+  bool _debugAssertControllerVariant(
+    ShadCalendarController? controller,
+    ShadCalendarVariant variant,
+  ) {
+    assert(
+      controller == null || controller.variant == variant,
+      switch (variant) {
+        ShadCalendarVariant.single =>
+          'Pass a single-mode ShadCalendarController to ShadCalendar(...)',
+        ShadCalendarVariant.multiple =>
+          'Pass a multiple-mode ShadCalendarController to '
+              'ShadCalendar.multiple(...)',
+        ShadCalendarVariant.range =>
+          'Pass a range-mode ShadCalendarController to '
+              'ShadCalendar.range(...)',
+      },
+    );
+    return true;
+  }
 
   final backMonthButtonHovered = ValueNotifier<bool>(false);
   final forwardMonthButtonHovered = ValueNotifier<bool>(false);
@@ -962,15 +1157,112 @@ class _ShadCalendarState extends State<ShadCalendar> {
   @override
   void initState() {
     super.initState();
+    assert(_debugAssertControllerVariant(widget.controller, widget.variant));
+    if (widget.controller == null) {
+      _controller = _createController(
+        selected: widget.selected,
+        multipleSelected: widget.multipleSelected,
+        selectedRange: widget.selectedRange,
+      );
+    }
+    controller.addListener(_handleControllerChanged);
+
+    // The month of the controller wins over `initialMonth`, then the month
+    // of the selection when there is no `initialMonth`.
+    _seenVisibleMonth = controller.visibleMonth;
+    if (_seenVisibleMonth != null) {
+      currentMonth = _clampMonth(_seenVisibleMonth!);
+    } else if (widget.initialMonth == null && _selectionAnchor != null) {
+      currentMonth = _clampMonth(_selectionAnchor!);
+    }
+    _lastMultipleSelected = [...?widget.multipleSelected];
+
+    _syncFromController(force: true);
     generateDates();
     generateAvailableYears();
+    if (_seenVisibleMonth == null) _publishMonth();
   }
 
   @override
   void didUpdateWidget(covariant ShadCalendar oldWidget) {
     super.didUpdateWidget(oldWidget);
+    assert(_debugAssertControllerVariant(widget.controller, widget.variant));
+    var controllerMonthApplied = false;
+    if (oldWidget.controller != widget.controller ||
+        oldWidget.variant != widget.variant) {
+      final previousController = oldWidget.controller ?? _controller;
+      final selected = previousController == null
+          ? widget.selected
+          : previousController.selected;
+      final multipleSelected =
+          previousController?.multipleSelected ?? widget.multipleSelected;
+      final selectedRange = previousController == null
+          ? widget.selectedRange
+          : previousController.selectedRange;
+      final visibleMonth = previousController?.visibleMonth ?? currentMonth;
+      previousController?.removeListener(_handleControllerChanged);
+      if (oldWidget.controller == null) {
+        _controller?.dispose();
+        _controller = null;
+      }
+      if (widget.controller == null) {
+        final sameVariant = oldWidget.variant == widget.variant;
+        _controller = _createController(
+          selected: sameVariant ? selected : widget.selected,
+          multipleSelected: sameVariant
+              ? multipleSelected
+              : widget.multipleSelected,
+          selectedRange: sameVariant ? selectedRange : widget.selectedRange,
+          visibleMonth: visibleMonth,
+        );
+      }
+      controller.addListener(_handleControllerChanged);
+      _syncFromController(force: true);
+      // The new controller's month wins over `initialMonth`, which a date
+      // picker always passes.
+      final nextMonth = controller.visibleMonth != null
+          ? _clampMonth(controller.visibleMonth!)
+          : widget.initialMonth == null && _selectionAnchor != null
+          ? _clampMonth(_selectionAnchor!)
+          : null;
+      if (nextMonth != null) {
+        currentMonth = nextMonth;
+        generateDates();
+        controllerMonthApplied = true;
+      }
+      _seenVisibleMonth = controller.visibleMonth;
+      if (_seenVisibleMonth == null) _publishMonth();
+    } else if (widget.controller == null) {
+      controller.removeListener(_handleControllerChanged);
+      try {
+        switch (widget.variant) {
+          case ShadCalendarVariant.single:
+            if (widget.selected != oldWidget.selected) {
+              controller.selected = widget.selected;
+            }
+          case ShadCalendarVariant.multiple:
+            if (!listEquals(
+              widget.multipleSelected ?? const <DateTime>[],
+              _lastMultipleSelected,
+            )) {
+              controller.multipleSelected = widget.multipleSelected ?? const [];
+            }
+          case ShadCalendarVariant.range:
+            if (widget.selectedRange != oldWidget.selectedRange) {
+              controller.selectedRange = widget.selectedRange;
+            }
+        }
+        _updateFromController(followSelection: false);
+      } finally {
+        controller.addListener(_handleControllerChanged);
+      }
+    }
+
+    _lastMultipleSelected = [...?widget.multipleSelected];
+
     final bool initialMonthChanged;
-    if ((oldWidget.initialMonth == currentMonth ||
+    if (!controllerMonthApplied &&
+        (oldWidget.initialMonth == currentMonth ||
             (currentMonth == today.startOfMonth)) &&
         widget.initialMonth != null) {
       currentMonth = widget.initialMonth!;
@@ -996,31 +1288,97 @@ class _ShadCalendarState extends State<ShadCalendar> {
         widget.toMonth != oldWidget.toMonth) {
       generateAvailableYears();
     }
-
-    if (widget.selected != null) {
-      selectedDays
-        ..clear()
-        ..add(widget.selected!);
-    }
-
-    if (widget.multipleSelected != null &&
-        !listEquals([...widget.multipleSelected!], selectedDays.toList())) {
-      selectedDays
-        ..clear()
-        ..addAll(widget.multipleSelected!);
-    }
-
-    if (widget.selectedRange != null) {
-      startRange = widget.selectedRange!.start;
-      endRange = widget.selectedRange!.end;
-    }
+    if (initialMonthChanged) _publishMonth();
   }
 
   @override
   void dispose() {
+    controller.removeListener(_handleControllerChanged);
+    _controller?.dispose();
     backMonthButtonHovered.dispose();
     forwardMonthButtonHovered.dispose();
     super.dispose();
+  }
+
+  void _handleControllerChanged() {
+    final source = controller;
+    runAfterBuild(() {
+      if (mounted && identical(source, controller)) _updateFromController();
+    });
+  }
+
+  /// Applies what changed on the controller. [followSelection] is false when
+  /// the parent passed a new selection: the displayed month stays as it is.
+  void _updateFromController({bool followSelection = true}) {
+    final selectionChanged = _selectionDiffers;
+    final visibleMonth = controller.visibleMonth;
+    final visibleMonthAssigned = visibleMonth != _seenVisibleMonth;
+    _seenVisibleMonth = visibleMonth;
+    var viewChanged = false;
+    var publish = false;
+    if (visibleMonthAssigned) {
+      if (visibleMonth == null) {
+        // The controller reports what is shown again.
+        publish = true;
+      } else {
+        // An explicit assignment moves the displayed window even when the
+        // month is already one of the visible months. A month outside the
+        // bounds is shown as the nearest allowed one and is not written back,
+        // so calendars with different bounds can share a controller.
+        final targetMonth = _clampMonth(visibleMonth);
+        if (targetMonth != currentMonth) {
+          currentMonth = targetMonth;
+          generateDates();
+          viewChanged = true;
+        }
+      }
+    } else if (selectionChanged &&
+        followSelection &&
+        !isWrittenByParent(controller) &&
+        _selectionAnchor != null) {
+      final targetMonth = _clampMonth(_selectionAnchor!);
+      final visibleMonths = datesModels.map((m) => m.month.startOfMonth);
+      if (!visibleMonths.contains(targetMonth)) {
+        currentMonth = targetMonth;
+        generateDates();
+        viewChanged = true;
+        publish = true;
+      }
+    }
+    _syncFromController(force: viewChanged);
+    if (publish) _publishMonth();
+    if (viewChanged) widget.onMonthChanged?.call(currentMonth);
+  }
+
+  Set<DateTime> get _controllerSelectedDays => switch (widget.variant) {
+    ShadCalendarVariant.single =>
+      controller.selected == null
+          ? <DateTime>{}
+          : <DateTime>{controller.selected!.startOfDay},
+    ShadCalendarVariant.multiple =>
+      controller.multipleSelected.map((date) => date.startOfDay).toSet(),
+    ShadCalendarVariant.range => <DateTime>{},
+  };
+
+  /// Whether the selection shown differs from the one on the controller.
+  bool get _selectionDiffers =>
+      !setEquals(selectedDays, _controllerSelectedDays) ||
+      startRange != controller.selectedRange?.start ||
+      endRange != controller.selectedRange?.end;
+
+  void _syncFromController({bool force = false}) {
+    if (!force && !_selectionDiffers) return;
+    final controllerSelectedDays = _controllerSelectedDays;
+    final newStartRange = controller.selectedRange?.start;
+    final newEndRange = controller.selectedRange?.end;
+
+    setState(() {
+      selectedDays
+        ..clear()
+        ..addAll(controllerSelectedDays);
+      startRange = newStartRange;
+      endRange = newEndRange;
+    });
   }
 
   void generateDates() {
@@ -1132,6 +1490,7 @@ class _ShadCalendarState extends State<ShadCalendar> {
       currentMonth = date;
       generateDates();
     });
+    _publishMonth();
     widget.onMonthChanged?.call(currentMonth);
   }
 
@@ -1845,7 +2204,7 @@ class _ShadCalendarState extends State<ShadCalendar> {
                                 style: textStyle,
                               ),
                               onPressed: () {
-                                // ignore the operation if the min is reached
+                                // Ignore the operation if the min is reached.
                                 if (selectedDays.contains(date) &&
                                     widget.min != null &&
                                     selectedDays.length == widget.min) {
@@ -1855,14 +2214,15 @@ class _ShadCalendarState extends State<ShadCalendar> {
                                 if (widget.variant ==
                                     ShadCalendarVariant.single) {
                                   final selectedDate = selectedDays.firstOrNull;
-                                  selectedDays.clear();
                                   if (effectiveAllowDeselection &&
                                       (selectedDate?.isSameDay(date) ??
                                           false)) {
+                                    controller.selected = null;
                                     widget.onChanged?.call(null);
 
                                     return;
                                   }
+                                  selectedDays.clear();
                                 }
                                 final startRangeEquals =
                                     startRange?.isSameDay(date) ?? false;
@@ -1921,12 +2281,21 @@ class _ShadCalendarState extends State<ShadCalendar> {
 
                                 switch (widget.variant) {
                                   case ShadCalendarVariant.single:
+                                    controller.selected =
+                                        selectedDays.firstOrNull;
                                     widget.onChanged?.call(date);
                                   case ShadCalendarVariant.multiple:
+                                    controller.multipleSelected = selectedDays
+                                        .toList();
                                     widget.onMultipleChanged?.call(
                                       selectedDays.toList(),
                                     );
                                   case ShadCalendarVariant.range:
+                                    controller.selectedRange =
+                                        ShadDateTimeRange(
+                                          start: startRange,
+                                          end: endRange,
+                                        );
                                     widget.onRangeChanged?.call(
                                       ShadDateTimeRange(
                                         start: startRange,
