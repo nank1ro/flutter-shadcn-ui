@@ -488,6 +488,90 @@ void main() {
       expect(internal().value, 'c');
     });
 
+    // https://github.com/nank1ro/flutter-shadcn-ui/issues/759
+    testWidgets('initialValue change does not call onChanged during build', (
+      tester,
+    ) async {
+      late StateSetter parentSetState;
+      var initialValue = 'a';
+      final changes = <String?>[];
+
+      await tester.pumpWidget(
+        StatefulBuilder(
+          builder: (context, setState) {
+            parentSetState = setState;
+            return createTestWidget(
+              ShadRadioGroup<String>(
+                initialValue: initialValue,
+                items: items,
+                onChanged: (value) => setState(() => changes.add(value)),
+              ),
+            );
+          },
+        ),
+      );
+
+      parentSetState(() => initialValue = 'c');
+      await tester.pump();
+
+      expect(tester.takeException(), isNull);
+      expect(changes, isEmpty);
+      final state = tester.state<ShadRadioGroupState<String>>(
+        find.byType(ShadRadioGroup<String>),
+      );
+      expect(state.effectiveController.value, 'c');
+
+      // The listener must still be attached after the initialValue update.
+      await tester.tap(find.text('B'));
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(changes, ['b']);
+      expect(state.effectiveController.value, 'b');
+    });
+
+    testWidgets('enabled change does not call onChanged during build', (
+      tester,
+    ) async {
+      late StateSetter parentSetState;
+      var enabled = true;
+      final changes = <String?>[];
+
+      await tester.pumpWidget(
+        StatefulBuilder(
+          builder: (context, setState) {
+            parentSetState = setState;
+            return createTestWidget(
+              ShadRadioGroup<String>(
+                initialValue: 'a',
+                enabled: enabled,
+                items: items,
+                onChanged: (value) => setState(() => changes.add(value)),
+              ),
+            );
+          },
+        ),
+      );
+
+      parentSetState(() => enabled = false);
+      await tester.pump();
+
+      expect(tester.takeException(), isNull);
+      expect(changes, isEmpty);
+      await tester.tap(find.text('B'), warnIfMissed: false);
+      await tester.pump();
+      expect(changes, isEmpty);
+
+      // The listener must still be attached after the enabled updates.
+      parentSetState(() => enabled = true);
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(changes, isEmpty);
+      await tester.tap(find.text('B'));
+      await tester.pump();
+      expect(tester.takeException(), isNull);
+      expect(changes, ['b']);
+    });
+
     testWidgets(
       'form field external controller is not overwritten by initialValue',
       (tester) async {

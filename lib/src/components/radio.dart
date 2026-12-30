@@ -157,14 +157,21 @@ class ShadRadioGroupState<T> extends State<ShadRadioGroup<T>> {
       effectiveController.addListener(onValueChanged);
     }
 
-    // initialValue only drives the controller this widget created.
+    // initialValue only drives the controller this widget created. The listener
+    // is detached because it calls onChanged, and a parent setState inside it
+    // would run during build.
     if (widget.controller == null &&
         oldWidget.initialValue != widget.initialValue) {
+      effectiveController.removeListener(onValueChanged);
       effectiveController.value = widget.initialValue;
+      effectiveController.addListener(onValueChanged);
     }
 
+    // Detached for the same reason: changing enabled also notifies.
     if (oldWidget.enabled != widget.enabled) {
+      effectiveController.removeListener(onValueChanged);
       effectiveController.enabled = widget.enabled;
+      effectiveController.addListener(onValueChanged);
     }
   }
 
