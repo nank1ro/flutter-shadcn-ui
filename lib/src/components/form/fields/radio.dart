@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:shadcn_ui/src/components/form/field.dart';
+import 'package:shadcn_ui/src/components/form/form.dart';
 import 'package:shadcn_ui/src/components/radio.dart';
 import 'package:shadcn_ui/src/theme/components/decorator.dart';
 import 'package:shadcn_ui/src/theme/theme.dart';
@@ -132,6 +133,20 @@ class ShadFormBuilderRadioGroupState<T>
       if (controller.value != value) {
         setValue(controller.value);
       }
+    }
+    if (widget.id != oldWidget.id && ShadForm.maybeOf(context) != null) {
+      if (widget.controller == null) {
+        // Re-registration stored the value for the new id on this field. Copy
+        // it into the controller this field owns. The listener ignores it,
+        // because the field already holds this value.
+        controller.value = value;
+      } else if (controller.value != value) {
+        // An external controller keeps its selection. Register that selection
+        // under the new id instead of writing the new id's value into it.
+        setValue(controller.value);
+      }
+      // Re-registration already took initialValue into account.
+      return;
     }
     // The group always receives this field's controller, so it will not apply
     // initialValue itself. Keep tracking it on the controller this field owns.
