@@ -657,22 +657,95 @@ void main() {
         await tester.pumpWidget(field('a'));
         expect(controller.value, {'b'});
         expect(find.text('b'), findsOneWidget);
-        expect(formKey.currentState!.value['fruit'], 'a');
+        expect(formKey.currentState!.value['fruit'], 'b');
 
         await tester.pumpWidget(field('c'));
         expect(controller.value, {'b'});
         expect(find.text('b'), findsOneWidget);
         expect(find.text('c'), findsNothing);
-        expect(formKey.currentState!.value['fruit'], 'a');
+        expect(formKey.currentState!.value['fruit'], 'b');
 
         await tester.pumpWidget(field(null));
         expect(controller.value, {'b'});
         expect(find.text('b'), findsOneWidget);
         expect(find.text('Select'), findsNothing);
-        expect(formKey.currentState!.value['fruit'], 'a');
+        expect(formKey.currentState!.value['fruit'], 'b');
 
         await tester.pumpWidget(const SizedBox());
         controller.dispose();
+      },
+    );
+
+    // https://github.com/nank1ro/flutter-shadcn-ui/issues/741
+    testWidgets(
+      'form value comes from the external controller instead of initialValue',
+      (tester) async {
+        final formKey = GlobalKey<ShadFormState>();
+        final controller = ShadSelectController<String>(initialValue: {'b'});
+        addTearDown(controller.dispose);
+        final changes = <String?>[];
+        String? saved;
+
+        await tester.pumpWidget(
+          createTestWidget(
+            ShadForm(
+              key: formKey,
+              child: ShadSelectFormField<String>(
+                id: 's',
+                initialValue: 'a',
+                controller: controller,
+                options: options,
+                selectedOptionBuilder: (context, value) =>
+                    Text('selected:$value'),
+                onChanged: changes.add,
+                onSaved: (value) => saved = value,
+              ),
+            ),
+          ),
+        );
+
+        expect(find.text('selected:b'), findsOneWidget);
+        expect(formKey.currentState!.saveAndValidate(), isTrue);
+        expect(formKey.currentState!.value['s'], 'b');
+        expect(saved, 'b');
+        expect(changes, isEmpty);
+
+        // Selecting the ignored initialValue is a real change.
+        controller.value = {'a'};
+        await tester.pump();
+        expect(find.text('selected:a'), findsOneWidget);
+        expect(formKey.currentState!.value['s'], 'a');
+        expect(changes, ['a']);
+      },
+    );
+
+    testWidgets(
+      'form value is null when the external controller has no selection',
+      (tester) async {
+        final formKey = GlobalKey<ShadFormState>();
+        final controller = ShadSelectController<String>();
+        addTearDown(controller.dispose);
+
+        await tester.pumpWidget(
+          createTestWidget(
+            ShadForm(
+              key: formKey,
+              initialValue: const {'s': 'c'},
+              child: ShadSelectFormField<String>(
+                id: 's',
+                initialValue: 'a',
+                controller: controller,
+                options: options,
+                placeholder: const Text('Select'),
+                selectedOptionBuilder: (context, value) =>
+                    Text('selected:$value'),
+              ),
+            ),
+          ),
+        );
+
+        expect(find.text('Select'), findsOneWidget);
+        expect(formKey.currentState!.value['s'], isNull);
       },
     );
 

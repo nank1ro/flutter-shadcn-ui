@@ -1,3 +1,7 @@
+## 0.61.3
+
+- **FIX**: `ShadSelectFormField` takes its form value from an external `controller` instead of `initialValue`, so the saved value matches the shown selection (#741). A `controller` with no selection now gives `null`, even when the field or form has an `initialValue`.
+
 ## 0.61.2
 
 - **FIX**: The controller wins over `initialValue` on `ShadRadioGroup`, `ShadSelect`, and their form fields. Only an internal controller follows `initialValue` (#734, #739).

@@ -442,6 +442,12 @@ class ShadFormBuilderSelectState<T>
   @override
   void initState() {
     super.initState();
+    // An external controller wins over initialValue, so register its selection
+    // as the field and form value.
+    if (widget.controller != null) {
+      final selection = controller.value.firstOrNull;
+      if (value != selection) setValue(selection);
+    }
     controller.addListener(onControllerChange);
   }
 
