@@ -58,6 +58,21 @@ class _ShadFocusableState extends State<ShadFocusable> {
   }
 
   @override
+  void didUpdateWidget(covariant ShadFocusable oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.focusNode == null) _internal ??= FocusNode();
+    // Focus does not report a focus change when its node is replaced. The
+    // listener is detached because it calls onFocusChange, and a parent
+    // setState inside it would run during build.
+    if (widget.focusNode != oldWidget.focusNode) {
+      isFocused
+        ..removeListener(onFocusChange)
+        ..value = focusNode.hasFocus
+        ..addListener(onFocusChange);
+    }
+  }
+
+  @override
   void dispose() {
     isFocused.removeListener(onFocusChange);
     _internal?.dispose();

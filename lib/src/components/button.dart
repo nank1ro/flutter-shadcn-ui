@@ -775,14 +775,32 @@ class _ShadButtonState extends State<ShadButton> {
   @override
   void didUpdateWidget(covariant ShadButton oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.enabled != widget.enabled) {
-      statesController.update(ShadState.disabled, !widget.enabled);
+    final statesControllerChanged =
+        oldWidget.statesController != widget.statesController;
+    final focusNodeChanged = oldWidget.focusNode != widget.focusNode;
+
+    if (statesControllerChanged) {
+      // Only the internal controller is disposed, never an external one.
+      _statesController?.dispose();
+      _statesController = widget.statesController == null
+          ? ShadStatesController()
+          : null;
     }
-    if (oldWidget.focusNode != null && widget.focusNode == null) {
-      oldWidget.focusNode!.removeListener(onFocusChange);
+    if (focusNodeChanged) {
+      (oldWidget.focusNode ?? _focusNode)?.removeListener(onFocusChange);
       _focusNode?.dispose();
-      _focusNode = FocusNode();
+      _focusNode = widget.focusNode == null ? FocusNode() : null;
       focusNode.addListener(onFocusChange);
+    }
+
+    if (statesControllerChanged || oldWidget.enabled != widget.enabled) {
+      statesController.updateDuringBuild(ShadState.disabled, !widget.enabled);
+    }
+    if (statesControllerChanged || focusNodeChanged) {
+      statesController.updateDuringBuild(
+        ShadState.focused,
+        focusNode.hasFocus,
+      );
     }
   }
 

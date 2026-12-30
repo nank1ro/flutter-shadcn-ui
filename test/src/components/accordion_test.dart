@@ -1,4 +1,5 @@
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:shadcn_ui/src/app.dart';
@@ -232,6 +233,161 @@ void main() {
         TextDecoration.none,
         reason: 'Underline should disappear after hover',
       );
+    });
+
+    // https://github.com/nank1ro/flutter-shadcn-ui/issues/731
+    testWidgets('the title underline follows a swapped focusNode', (
+      tester,
+    ) async {
+      final a = FocusNode();
+      final b = FocusNode();
+      addTearDown(a.dispose);
+      addTearDown(b.dispose);
+
+      Widget build(FocusNode focusNode) => createTestWidget(
+        ShadAccordion<String>(
+          children: [
+            ShadAccordionItem(
+              value: 'item1',
+              focusNode: focusNode,
+              title: const Text('Item 1'),
+              child: const Text('Content 1'),
+            ),
+          ],
+        ),
+      );
+
+      TextDecoration? titleDecoration() => DefaultTextStyle.of(
+        tester.element(find.text('Item 1')),
+      ).style.decoration;
+
+      await tester.pumpWidget(build(a));
+      await tester.pumpWidget(build(b));
+      // ignore: invalid_use_of_protected_member
+      expect(a.hasListeners, isFalse);
+
+      b.requestFocus();
+      await tester.pumpAndSettle();
+      expect(titleDecoration(), TextDecoration.underline);
+
+      // The focused node is replaced by one without focus.
+      await tester.pumpWidget(build(a));
+      await tester.pumpAndSettle();
+      expect(a.hasFocus, isFalse);
+      expect(titleDecoration(), TextDecoration.none);
+
+      // The focused node is disposed right before it is replaced.
+      final c = FocusNode();
+      await tester.pumpWidget(build(c));
+      c.requestFocus();
+      await tester.pumpAndSettle();
+      expect(titleDecoration(), TextDecoration.underline);
+      c.dispose();
+      await tester.pumpWidget(build(a));
+      await tester.pumpAndSettle();
+      expect(titleDecoration(), TextDecoration.none);
+    });
+
+    for (final removed in [false, true]) {
+      testWidgets('the title stays underlined on hover when a focused '
+          'focusNode is ${removed ? 'removed' : 'replaced'}', (tester) async {
+        final focusNode = FocusNode();
+        final replacement = removed ? null : FocusNode();
+        addTearDown(focusNode.dispose);
+        addTearDown(() => replacement?.dispose());
+
+        Widget build(FocusNode? focusNode) => createTestWidget(
+          ShadAccordion<String>(
+            children: [
+              ShadAccordionItem(
+                value: 'item1',
+                focusNode: focusNode,
+                title: const Text('Item 1'),
+                child: const Text('Content 1'),
+              ),
+            ],
+          ),
+        );
+
+        TextDecoration? titleDecoration() => DefaultTextStyle.of(
+          tester.element(find.text('Item 1')),
+        ).style.decoration;
+
+        await tester.pumpWidget(build(focusNode));
+        focusNode.requestFocus();
+        final gesture = await tester.createGesture(
+          kind: PointerDeviceKind.mouse,
+        );
+        await gesture.addPointer(location: Offset.zero);
+        addTearDown(gesture.removePointer);
+        await gesture.moveTo(tester.getCenter(find.text('Item 1')));
+        await tester.pumpAndSettle();
+        expect(focusNode.hasFocus, isTrue);
+        expect(titleDecoration(), TextDecoration.underline);
+
+        await tester.pumpWidget(build(replacement));
+        await tester.pumpAndSettle();
+        expect(focusNode.hasFocus, isFalse);
+        expect(titleDecoration(), TextDecoration.underline);
+
+        await gesture.moveTo(Offset.infinite);
+        await tester.pumpAndSettle();
+        expect(titleDecoration(), TextDecoration.none);
+      });
+    }
+
+    testWidgets('the title stays underlined until hover and focus are gone', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        createTestWidget(
+          ShadAccordion<String>(
+            children: const [
+              ShadAccordionItem(
+                value: 'item1',
+                title: Text('Item 1'),
+                child: Text('Content 1'),
+              ),
+              ShadAccordionItem(
+                value: 'item2',
+                title: Text('Item 2'),
+                child: Text('Content 2'),
+              ),
+            ],
+          ),
+        ),
+      );
+
+      TextDecoration? decorationOf(String title) => DefaultTextStyle.of(
+        tester.element(find.text(title)),
+      ).style.decoration;
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      expect(decorationOf('Item 1'), TextDecoration.underline);
+      expect(decorationOf('Item 2'), TextDecoration.none);
+
+      // The pointer leaves while the header is still focused.
+      final gesture = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      await gesture.addPointer(location: Offset.zero);
+      addTearDown(gesture.removePointer);
+      await gesture.moveTo(tester.getCenter(find.text('Item 1')));
+      await tester.pumpAndSettle();
+      await gesture.moveTo(Offset.infinite);
+      await tester.pumpAndSettle();
+      expect(decorationOf('Item 1'), TextDecoration.underline);
+
+      // The focus leaves while the pointer is still over the header.
+      await gesture.moveTo(tester.getCenter(find.text('Item 1')));
+      await tester.pumpAndSettle();
+      await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+      await tester.pumpAndSettle();
+      expect(decorationOf('Item 1'), TextDecoration.underline);
+      expect(decorationOf('Item 2'), TextDecoration.underline);
+
+      await gesture.moveTo(Offset.infinite);
+      await tester.pumpAndSettle();
+      expect(decorationOf('Item 1'), TextDecoration.none);
     });
 
     testWidgets('ShadAccordion matches goldens', (tester) async {

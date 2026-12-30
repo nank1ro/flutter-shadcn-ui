@@ -4,6 +4,7 @@ import 'package:shadcn_ui/src/app.dart';
 import 'package:shadcn_ui/src/components/button.dart'; // Adjust import path based on your project structure
 import 'package:shadcn_ui/src/theme/components/decorator.dart';
 import 'package:shadcn_ui/src/theme/theme.dart';
+import 'package:shadcn_ui/src/utils/states_controller.dart';
 
 void main() {
   // Helper method to create a test widget wrapped in ShadApp and Scaffold
@@ -458,6 +459,334 @@ void main() {
         find.byType(ShadButton),
         matchesGoldenFile('goldens/button_link.png'),
       );
+    });
+  });
+
+  // https://github.com/nank1ro/flutter-shadcn-ui/issues/731
+  group('ShadButton focusNode and statesController swaps', () {
+    Widget button({
+      ShadStatesController? statesController,
+      FocusNode? focusNode,
+      bool enabled = true,
+    }) {
+      return createTestWidget(
+        ShadButton(
+          statesController: statesController,
+          focusNode: focusNode,
+          enabled: enabled,
+          onPressed: () {},
+          child: const Text('Button'),
+        ),
+      );
+    }
+
+    double opacity(WidgetTester tester) => tester
+        .widget<Opacity>(
+          find.descendant(
+            of: find.byType(ShadButton),
+            matching: find.byType(Opacity),
+          ),
+        )
+        .opacity;
+
+    testWidgets('removing the external statesController does not throw', (
+      tester,
+    ) async {
+      final controller = ShadStatesController();
+      addTearDown(controller.dispose);
+
+      await tester.pumpWidget(
+        button(statesController: controller, enabled: false),
+      );
+      expect(opacity(tester), .5);
+
+      await tester.pumpWidget(button(enabled: false));
+      expect(tester.takeException(), isNull);
+      expect(opacity(tester), .5);
+
+      await tester.pumpWidget(button());
+      expect(opacity(tester), 1);
+      // The removed controller is no longer updated.
+      expect(controller.value, {ShadState.disabled});
+    });
+
+    testWidgets('a new statesController receives the current states', (
+      tester,
+    ) async {
+      final a = ShadStatesController();
+      final b = ShadStatesController({ShadState.disabled});
+      final focusNode = FocusNode();
+      addTearDown(a.dispose);
+      addTearDown(b.dispose);
+      addTearDown(focusNode.dispose);
+
+      await tester.pumpWidget(button(focusNode: focusNode));
+      focusNode.requestFocus();
+      await tester.pump();
+
+      // Internal to external.
+      await tester.pumpWidget(
+        button(focusNode: focusNode, statesController: a),
+      );
+      expect(a.value, {ShadState.focused});
+
+      // External to another external.
+      await tester.pumpWidget(
+        button(focusNode: focusNode, statesController: b),
+      );
+      expect(b.value, {ShadState.focused});
+      expect(opacity(tester), 1);
+
+      await tester.pumpWidget(
+        button(focusNode: focusNode, statesController: a, enabled: false),
+      );
+      expect(a.value, contains(ShadState.disabled));
+      expect(opacity(tester), .5);
+    });
+
+    testWidgets('the focused state follows a swapped focusNode', (
+      tester,
+    ) async {
+      final states = ShadStatesController();
+      final a = FocusNode();
+      final b = FocusNode();
+      addTearDown(states.dispose);
+      addTearDown(a.dispose);
+      addTearDown(b.dispose);
+
+      Future<void> expectFollows(FocusNode node) async {
+        node.requestFocus();
+        await tester.pump();
+        expect(states.value, contains(ShadState.focused));
+        node.unfocus();
+        await tester.pump();
+        expect(states.value, isNot(contains(ShadState.focused)));
+      }
+
+      await tester.pumpWidget(button(statesController: states));
+
+      // Internal to external.
+      await tester.pumpWidget(button(statesController: states, focusNode: a));
+      await expectFollows(a);
+
+      // External to another external.
+      await tester.pumpWidget(button(statesController: states, focusNode: b));
+      await expectFollows(b);
+      // ignore: invalid_use_of_protected_member
+      expect(a.hasListeners, isFalse);
+
+      // External to internal.
+      await tester.pumpWidget(button(statesController: states));
+      // ignore: invalid_use_of_protected_member
+      expect(b.hasListeners, isFalse);
+      await expectFollows(Focus.of(tester.element(find.text('Button'))));
+    });
+
+    testWidgets('swapping away a focused focusNode clears the focused state', (
+      tester,
+    ) async {
+      final states = ShadStatesController();
+      final a = FocusNode();
+      final b = FocusNode();
+      addTearDown(states.dispose);
+      addTearDown(a.dispose);
+      addTearDown(b.dispose);
+
+      await tester.pumpWidget(button(statesController: states, focusNode: a));
+      a.requestFocus();
+      await tester.pump();
+      expect(states.value, contains(ShadState.focused));
+
+      await tester.pumpWidget(button(statesController: states, focusNode: b));
+      await tester.pump();
+      expect(b.hasFocus, isFalse);
+      expect(states.value, isNot(contains(ShadState.focused)));
+    });
+
+    testWidgets('the focus ring and onFocusChange follow a swapped focusNode', (
+      tester,
+    ) async {
+      final a = FocusNode();
+      final b = FocusNode();
+      addTearDown(a.dispose);
+      addTearDown(b.dispose);
+      final focusChanges = <bool>[];
+
+      Widget build(FocusNode focusNode) => createTestWidget(
+        ShadButton(
+          focusNode: focusNode,
+          onFocusChange: focusChanges.add,
+          onPressed: () {},
+          child: const Text('Button'),
+        ),
+      );
+
+      bool ring() =>
+          tester.widget<ShadDecorator>(find.byType(ShadDecorator)).focused;
+
+      await tester.pumpWidget(build(a));
+      a.requestFocus();
+      await tester.pump();
+      expect(ring(), isTrue);
+      expect(focusChanges, [true]);
+
+      // The new node is not focused. The swap itself is not reported.
+      await tester.pumpWidget(build(b));
+      await tester.pump();
+      expect(b.hasFocus, isFalse);
+      expect(ring(), isFalse);
+      expect(focusChanges, [true]);
+
+      b.requestFocus();
+      await tester.pump();
+      expect(ring(), isTrue);
+      expect(focusChanges, [true, true]);
+    });
+
+    group('with a listener above the button', () {
+      late ShadStatesController states;
+      late StateSetter rebuildButton;
+
+      setUp(() => states = ShadStatesController());
+      tearDown(() => states.dispose());
+
+      // Only the button rebuilds with rebuildButton, not the listener above.
+      Future<void> pumpBelowListener(
+        WidgetTester tester,
+        Widget Function() builder,
+      ) => tester.pumpWidget(
+        createTestWidget(
+          ValueListenableBuilder(
+            valueListenable: states,
+            builder: (context, value, child) => Column(
+              children: [
+                Text(value.map((state) => state.name).join(',')),
+                child!,
+              ],
+            ),
+            child: StatefulBuilder(
+              builder: (context, setState) {
+                rebuildButton = setState;
+                return builder();
+              },
+            ),
+          ),
+        ),
+      );
+
+      testWidgets('swapping the statesController does not throw', (
+        tester,
+      ) async {
+        ShadStatesController? current;
+        await pumpBelowListener(
+          tester,
+          () => ShadButton(
+            statesController: current,
+            enabled: false,
+            child: const Text('Button'),
+          ),
+        );
+
+        rebuildButton(() => current = states);
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        expect(states.value, {ShadState.disabled});
+        expect(opacity(tester), .5);
+
+        await tester.pump();
+        expect(find.text('disabled'), findsOneWidget);
+      });
+
+      testWidgets('swapping the focusNode does not throw', (tester) async {
+        final a = FocusNode();
+        final b = FocusNode();
+        addTearDown(a.dispose);
+        addTearDown(b.dispose);
+        var current = a;
+        await pumpBelowListener(
+          tester,
+          () => ShadButton(
+            statesController: states,
+            focusNode: current,
+            child: const Text('Button'),
+          ),
+        );
+        a.requestFocus();
+        await tester.pump();
+        await tester.pump();
+        expect(find.text('focused'), findsOneWidget);
+
+        rebuildButton(() => current = b);
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        expect(states.value, isEmpty);
+
+        await tester.pump();
+        expect(find.text('focused'), findsNothing);
+      });
+
+      testWidgets('toggling enabled does not throw', (tester) async {
+        var enabled = true;
+        await pumpBelowListener(
+          tester,
+          () => ShadButton(
+            statesController: states,
+            enabled: enabled,
+            child: const Text('Button'),
+          ),
+        );
+
+        rebuildButton(() => enabled = false);
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        expect(opacity(tester), .5);
+
+        await tester.pump();
+        expect(find.text('disabled'), findsOneWidget);
+      });
+
+      testWidgets('swapping or unmounting before listeners are notified does '
+          'not throw', (tester) async {
+        final other = ShadStatesController();
+        ShadStatesController? current;
+        var visible = true;
+        await pumpBelowListener(
+          tester,
+          () => visible
+              ? ShadButton(
+                  statesController: current,
+                  enabled: false,
+                  child: const Text('Button'),
+                )
+              : const SizedBox(),
+        );
+
+        // Runs after the build, but before the listeners are notified.
+        void rebuildBeforeNotifying(VoidCallback fn) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            rebuildButton(fn);
+            tester.binding.buildOwner!
+              ..buildScope(tester.binding.rootElement!)
+              ..finalizeTree();
+          });
+        }
+
+        rebuildBeforeNotifying(() => current = null);
+        WidgetsBinding.instance.addPostFrameCallback((_) => other.dispose());
+        rebuildButton(() => current = other);
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+
+        rebuildBeforeNotifying(() => visible = false);
+        rebuildButton(() => current = states);
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        expect(find.byType(ShadButton), findsNothing);
+
+        // The listener still receives the last value.
+        await tester.pump();
+        expect(find.text('disabled'), findsOneWidget);
+      });
     });
   });
 }

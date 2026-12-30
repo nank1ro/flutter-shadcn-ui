@@ -330,38 +330,22 @@ class _ShadAccordionItemState<T> extends State<ShadAccordionItem<T>>
   void initState() {
     super.initState();
     if (widget.focusNode == null) _focusNode = FocusNode();
-    focusNode.addListener(onFocusChange);
   }
 
   @override
   void didUpdateWidget(covariant ShadAccordionItem<T> oldWidget) {
     super.didUpdateWidget(oldWidget);
-    // Internal -> external: detach from internal, attach to external.
-    if (oldWidget.focusNode == null && widget.focusNode != null) {
-      _focusNode?.removeListener(onFocusChange);
+    if (oldWidget.focusNode != widget.focusNode) {
       _focusNode?.dispose();
-      _focusNode = null;
-      widget.focusNode!.addListener(onFocusChange);
-    }
-    // External -> internal: detach from external, create internal, attach.
-    if (oldWidget.focusNode != null && widget.focusNode == null) {
-      oldWidget.focusNode!.removeListener(onFocusChange);
-      _focusNode?.dispose();
-      _focusNode = FocusNode();
-      focusNode.addListener(onFocusChange);
+      _focusNode = widget.focusNode == null ? FocusNode() : null;
     }
   }
 
   @override
   void dispose() {
-    focusNode.removeListener(onFocusChange);
     _focusNode?.dispose();
     hovered.dispose();
     super.dispose();
-  }
-
-  void onFocusChange() {
-    hovered.value = focusNode.hasFocus;
   }
 
   @override
@@ -504,7 +488,7 @@ class _ShadAccordionItemState<T> extends State<ShadAccordionItem<T>>
                                     return DefaultTextStyle(
                                       style: effectiveTitleStyle.copyWith(
                                         decoration:
-                                            hovered &&
+                                            (hovered || focused) &&
                                                 effectiveUnderlineTitleOnHover
                                             ? TextDecoration.underline
                                             : null,
