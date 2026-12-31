@@ -256,6 +256,10 @@ class ShadGestureDetector extends StatefulWidget {
 class _ShadGestureDetectorState extends State<ShadGestureDetector> {
   bool hovered = false;
 
+  /// Whether a mouse cursor is over the widget. The hover is the mouse's as
+  /// long as it is, the hover strategies do not change it.
+  bool _mouseInside = false;
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
@@ -282,6 +286,9 @@ class _ShadGestureDetectorState extends State<ShadGestureDetector> {
     // disagrees with what the listeners were told.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
+      // The mouse is forgotten too: a widget that stays under it gets no new
+      // enter event, and the strategies must be able to hover it again.
+      _mouseInside = false;
       hovered = false;
       widget.onHoverChange?.call(false);
       hoverStrategies.onHoverChange?.call(false);
@@ -324,6 +331,12 @@ class _ShadGestureDetectorState extends State<ShadGestureDetector> {
     final gestureSettings = MediaQuery.maybeGestureSettingsOf(context);
 
     void setHover(ShadHoverStrategy strategy) {
+      // While a mouse cursor is over the widget, its hover belongs to the
+      // [MouseRegion] below, and the strategies, meant for the devices without
+      // a hover, must not change it. Once the cursor is away they apply to
+      // whatever pointer, eg a tap outside closes what a touch opened.
+      if (_mouseInside) return;
+
       final presentInHover = effectiveHoverStrategies.hover.contains(strategy);
       final presentInUnhover = effectiveHoverStrategies.unhover.contains(
         strategy,
@@ -600,14 +613,18 @@ class _ShadGestureDetectorState extends State<ShadGestureDetector> {
       groupId: widget.groupId,
       child: MouseRegion(
         cursor: widget.cursor,
-        onEnter: (_) {
+        onEnter: (event) {
+          // The region reports the hover of a stylus too, which is not a mouse.
+          if (event.kind == PointerDeviceKind.mouse) _mouseInside = true;
           if (hovered) return;
           hovered = true;
           widget.onHoverChange?.call(true);
           effectiveHoverStrategies.onHoverChange?.call(true);
         },
-        onExit: (_) {
-          if (!hovered) return;
+        onExit: (event) {
+          if (event.kind == PointerDeviceKind.mouse) _mouseInside = false;
+          // Another pointer leaving takes nothing from a mouse that stays.
+          if (_mouseInside || !hovered) return;
           hovered = false;
           widget.onHoverChange?.call(false);
           effectiveHoverStrategies.onHoverChange?.call(false);

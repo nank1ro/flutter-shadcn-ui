@@ -1,3 +1,7 @@
+## 0.61.3
+
+- **FIX**: A mouse click no longer clears the hover of `ShadButton` and of the other widgets built on `ShadGestureDetector`, such as `ShadToggle`. While a mouse cursor is over a widget its hover is left to the mouse, and the hover strategies apply again once the cursor is away, so a tap outside still closes what a touch opened (#744, #761).
+
 ## 0.61.2
 
 - **FIX**: The controller wins over `initialValue` on `ShadRadioGroup`, `ShadSelect`, and their form fields. Only an internal controller follows `initialValue` (#734, #739).
